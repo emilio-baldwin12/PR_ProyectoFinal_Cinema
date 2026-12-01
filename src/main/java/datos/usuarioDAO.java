@@ -8,14 +8,16 @@ package datos;
  *
  * @author luise
  */
+import config.conexion;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import modelo.usuario;
+import org.mindrot.jbcrypt.BCrypt;
 public class usuarioDAO{
-    private static final String SQL_INSERT="INSERT INTO usuarios (nombre, apellido, correo, password, telefono, tipousuario) VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String SQL_SELECT_LOGIN="SELECT * FROM usuarios WHERE correo = ? AND password = ?";
+    private static final String SQL_INSERT = "INSERT INTO usuario (nombre, apellido, correo, password, telefono, tipo_usuario) VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String SQL_SELECT_BY_EMAIL = "SELECT * FROM usuario WHERE correo = ?";
 
     public int registrar(usuario u){
         Connection conn=null;
@@ -40,31 +42,37 @@ public class usuarioDAO{
         return rows;
     }
 
-    public usuario validar(String correo,String pass){
-        Connection conn=null;
-        PreparedStatement ps=null;
-        ResultSet rs=null;
-        usuario user=null;
-        try{
-            conn=conexion.getConnection();
-            ps=conn.prepareStatement(SQL_SELECT_LOGIN);
-            ps.setString(1,correo);
-            ps.setString(2,pass);
-            rs=ps.executeQuery();
-            if(rs.next()){
-                user=new usuario(
-                    rs.getInt("id"),
-                    rs.getString("nombre"),
-                    rs.getString("apellido"),
-                    rs.getString("correo"),
-                    rs.getString("password"),
-                    rs.getString("telefono"),
-                    rs.getString("tipousuario")
-                );
+    public usuario validar(String correo, String pass) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        usuario user = null;
+
+        try {
+            conn = conexion.getConnection();
+            ps = conn.prepareStatement(SQL_SELECT_BY_EMAIL);
+            ps.setString(1, correo);
+            rs = ps.executeQuery();
+
+            if (rs.next()) {
+                String passwordHashBD = rs.getString("password");
+                
+                // Verificación de la contraseña ingresada contra el hash guardado en la BD
+                if (BCrypt.checkpw(pass, passwordHashBD)) {
+                    user = new usuario(
+                        rs.getInt("id"),
+                        rs.getString("nombre"),
+                        rs.getString("apellido"),
+                        rs.getString("correo"),
+                        passwordHashBD,
+                        rs.getString("telefono"),
+                        rs.getString("tipo_usuario")
+                    );
+                }
             }
-        }catch(SQLException e){
+        } catch (SQLException e) {
             e.printStackTrace(System.out);
-        }finally{
+        } finally {
             conexion.close(rs);
             conexion.close(ps);
             conexion.close(conn);

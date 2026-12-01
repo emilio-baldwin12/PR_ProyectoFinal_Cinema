@@ -28,22 +28,6 @@ public class registroServlet extends HttpServlet {
      * @throws ServletException if a servlet-specific error occurs
      * @throws IOException if an I/O error occurs
      */
-    protected void processRequest(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        response.setContentType("text/html;charset=UTF-8");
-        try (PrintWriter out = response.getWriter()) {
-            /* TODO output your page here. You may use following sample code. */
-            out.println("<!DOCTYPE html>");
-            out.println("<html>");
-            out.println("<head>");
-            out.println("<title>Servlet registroServlet</title>");
-            out.println("</head>");
-            out.println("<body>");
-            out.println("<h1>Servlet registroServlet at " + request.getContextPath() + "</h1>");
-            out.println("</body>");
-            out.println("</html>");
-        }
-    }
 
     // <editor-fold defaultstate="collapsed" desc="HttpServlet methods. Click on the + sign on the left to edit the code.">
     /**
@@ -73,35 +57,32 @@ public class registroServlet extends HttpServlet {
             throws ServletException, IOException {
         
         request.setCharacterEncoding("UTF-8");
-
+        
+        // 1. Recuperar los campos del formulario de registro
         String nombre = request.getParameter("nombre");
         String apellido = request.getParameter("apellido");
         String correo = request.getParameter("correo");
-        String pass = request.getParameter("password");
+        String password = request.getParameter("password");
         String telefono = request.getParameter("telefono");
-        String tipoUsuario = request.getParameter("tipousuario");
+        String tipoUsuario = request.getParameter("tipoUsuario");
 
-        usuario u = new usuario(nombre, apellido, correo, pass, telefono, tipoUsuario);
+        if (tipoUsuario == null || tipoUsuario.trim().isEmpty()) {
+            tipoUsuario = "cliente";
+        }
+
+        // 2. Crear instancia del modelo usuario
+        usuario nuevoUsuario = new usuario(nombre, apellido, correo, password, telefono, tipoUsuario);
+
+        // 3. Insertar en la BD usando usuarioDAO
         usuarioDAO dao = new usuarioDAO();
+        int filasInsertadas = dao.registrar(nuevoUsuario);
 
-        int result = dao.registrar(u);
-
-        if (result > 0) {
-            response.sendRedirect("login.jsp?registro=exito");
+        if (filasInsertadas > 0) {
+            // Registro exitoso -> Redirigir al login con mensaje de éxito
+            response.sendRedirect("login.html?registro=exito");
         } else {
-            request.setAttribute("error", "No se pudo completar el registro");
-            request.getRequestDispatcher("registro.jsp").forward(request, response);
+            // Error en registro -> Redirigir al registro con mensaje de error
+            response.sendRedirect("registro.html?error=registro");
         }
     }
-
-    /**
-     * Returns a short description of the servlet.
-     *
-     * @return a String containing servlet description
-     */
-    @Override
-    public String getServletInfo() {
-        return "Servlet para el registro de nuevos usuarios";
-    }// </editor-fold>
-
 }

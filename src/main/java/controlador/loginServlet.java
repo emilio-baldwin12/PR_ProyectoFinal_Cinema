@@ -46,26 +46,28 @@ public class loginServlet extends HttpServlet {
      */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException,IOException{
+            throws ServletException, IOException {
         
-        String correo=request.getParameter("correo");
-        String pass=request.getParameter("password");
+        request.setCharacterEncoding("UTF-8");
 
-        usuarioDAO dao=new usuarioDAO();
-        usuario user=dao.validar(correo, pass);
+        // 1. Obtener datos del formulario
+        String correo = request.getParameter("correo");
+        String password = request.getParameter("password");
 
-        if(user!=null){
-            HttpSession session=request.getSession();
-            session.setAttribute("usuario",user);
-            response.sendRedirect("index.jsp");
-        }else{
-            request.setAttribute("error","Correo o contraseña incorrectos");
-            request.getRequestDispatcher("login.jsp").forward(request, response);
+        // 2. Validar credenciales con usuarioDAO (comparación BCrypt implícita)
+        usuarioDAO dao = new usuarioDAO();
+        usuario usuarioLogueado = dao.validar(correo, password);
+
+        if (usuarioLogueado != null) {
+            // 3. Crear o recuperar sesión HTTP y guardar al usuario
+            HttpSession session = request.getSession();
+            session.setAttribute("usuarioLogueado", usuarioLogueado);
+            
+            // Redirigir a la vista principal
+            response.sendRedirect("dashboard.html");
+        } else {
+            // Credenciales incorrectas
+            response.sendRedirect("login.html?error=credenciales");
         }
-        /**
-         * Returns a short description of the servlet.
-         *
-         * @return a String containing servlet description
-         */
     }
 }
