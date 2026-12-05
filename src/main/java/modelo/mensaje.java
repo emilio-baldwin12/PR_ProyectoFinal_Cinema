@@ -62,4 +62,3 @@ public class mensaje {
         this.contenido = contenido;
     }
 }
-}

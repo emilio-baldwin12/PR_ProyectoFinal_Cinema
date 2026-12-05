@@ -18,8 +18,9 @@ import modelo.pelicula;
 public class peliculasDAO {
 
     private static final String SQL_SELECT_ALL="SELECT * FROM pelicula ORDER BY id DESC";
-    private static final String SQL_SELECT_BY_ID="SELECT * FROM pelicula WHERE id = ?";
+    private static final String SQL_SELECT_ID="SELECT * FROM pelicula WHERE id = ?";
     private static final String SQL_INSERT="INSERT INTO pelicula (titulo, descripcion, genero, duracion, url_video, url_descarga, tamano_gb) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private static final String SQL_INSERT_DESCARGA = "INSERT INTO descarga (id_usuario, id_pelicula, estado) VALUES (?, ?, ?)";
 
     public List<pelicula> listarTodas() {
         Connection conn = null;
@@ -63,7 +64,7 @@ public class peliculasDAO {
 
         try {
             conn = conexion.getConnection();
-            ps = conn.prepareStatement(SQL_SELECT_BY_ID);
+            ps = conn.prepareStatement(SQL_SELECT_ID);
             ps.setInt(1, id);
             rs = ps.executeQuery();
 
@@ -113,5 +114,26 @@ public class peliculasDAO {
             conexion.close(conn);
         }
         return rows > 0;
+    }
+    
+    public boolean registrarDescarga(int idUsuario,int idPelicula){
+        Connection conn=null;
+        PreparedStatement ps=null;
+        int rows=0;
+
+        try{
+            conn=conexion.getConnection();
+            ps=conn.prepareStatement(SQL_INSERT_DESCARGA);
+            ps.setInt(1,idUsuario);
+            ps.setInt(2,idPelicula);
+            ps.setString(3,"COMPLETADA");
+
+            rows=ps.executeUpdate();
+        }catch(SQLException ex){
+            ex.printStackTrace(System.out);
+        }finally{
+            conexion.close(ps);
+            conexion.close(conn);
+        }return rows>0;
     }
 }
