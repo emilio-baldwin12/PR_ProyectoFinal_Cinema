@@ -34,6 +34,7 @@
             overflow: hidden;
         }
 
+        /* 1. Barra Superior Global */
         .barra-superior {
             height: 48px;
             background-color: #1e1f22;
@@ -134,6 +135,7 @@
             margin: 4px 0;
         }
 
+        /* Menú Lateral Secundario (Búsqueda + Pestañas) */
         .menu-lateral {
             width: 240px;
             background-color: #2b2d31;
@@ -185,6 +187,7 @@
             color: #ffffff;
         }
 
+        /* Panel de Usuario Inferior */
         .panel-usuario {
             height: 52px;
             background-color: #232428;
@@ -247,6 +250,7 @@
             color: #dbdee1;
         }
 
+        /* 3. Área Central (Contenido Principal) */
         .contenido-principal {
             flex: 1;
             display: flex;
@@ -294,6 +298,7 @@
             font-size: 14px;
         }
 
+        /* Botón Flotante SALA + */
         .boton-crear-sala {
             position: absolute;
             bottom: 24px;
@@ -319,6 +324,7 @@
             transform: scale(1.05);
         }
 
+        /* 4. Panel Lateral Derecho: Amigos Activos */
         .panel-amigos-activos {
             width: 260px;
             background-color: #2b2d31;
@@ -341,13 +347,14 @@
 </head>
 <body>
 
+    <!-- 1. Barra Superior -->
     <header class="barra-superior">
         <div class="marca-app">Cinema</div>
 
         <div class="contenedor-auth">
             <% if (esInvitado) { %>
-                <a href="login.html" class="btn-auth btn-login">Iniciar Sesión</a>
-                <a href="registro.html" class="btn-auth btn-registro">Registrarse</a>
+                <a href="login.jsp" class="btn-auth btn-login">Iniciar Sesión</a>
+                <a href="registro.jsp" class="btn-auth btn-registro">Registrarse</a>
             <% } else { %>
                 <span class="texto-secundario" style="margin-right: 10px;"><%= nombreUsuario %></span>
                 <a href="LogoutServlet" class="btn-auth btn-login" title="Cerrar Sesión">
@@ -357,8 +364,10 @@
         </div>
     </header>
 
+    <!-- 2. Cuerpo Principal -->
     <div class="contenedor-cuerpo">
 
+        <!-- Barra Lateral de Iconos (Salas) -->
         <aside class="barra-salas">
             <div class="icono-sala activo" title="Inicio">
                 <i class="fa-solid fa-house"></i>
@@ -370,6 +379,7 @@
             </div>
         </aside>
 
+        <!-- Menú Lateral Secundario -->
         <aside class="menu-lateral">
             <div>
                 <div class="barra-busqueda">
@@ -392,6 +402,7 @@
                 </div>
             </div>
 
+            <!-- Panel de Usuario Inferior -->
             <div class="panel-usuario">
                 <div class="info-usuario">
                     <div class="avatar-usuario">
@@ -400,7 +411,7 @@
                     </div>
                     <div class="detalles-usuario">
                         <div class="nombre-usuario"><%= nombreUsuario %></div>
-                        <div class="texto-estado"><%= esInvitado ? "Sin sesión" : "En linea" %></div>
+                        <div class="texto-estado"><%= esInvitado ? "Sin sesión" : "En línea" %></div>
                     </div>
                 </div>
                 <% if (!esInvitado) { %>
@@ -414,6 +425,7 @@
             </div>
         </aside>
 
+        <!-- Contenido Central -->
         <main class="contenido-principal">
             <div class="encabezado-contenido">
                 <div class="titulo-encabezado" id="titulo-encabezado">
@@ -422,31 +434,35 @@
                 </div>
             </div>
 
+            <!-- Pestaña: Amigos -->
             <section id="pestana-amigos" class="contenido-pestana activa">
                 <h2>Lista de Amigos</h2>
-                <p class="texto-secundario">No hay amigos en línea en este momento</p>
+                <p class="texto-secundario">No hay amigos en línea en este momento.</p>
             </section>
 
             <!-- Pestaña: Películas -->
             <section id="pestana-peliculas" class="contenido-pestana">
                 <h2>Catálogo de Películas</h2>
-                <p class="texto-secundario">Selecciona una película para ver en sala o transmitir</p>
+                <p class="texto-secundario">Selecciona una película para ver en sala o transmitir.</p>
             </section>
 
+            <!-- Pestaña: Descargas -->
             <section id="pestana-descargas" class="contenido-pestana">
                 <h2>Historial de Descargas</h2>
-                <p class="texto-secundario">Aquí aparecerán tus archivos descargados</p>
+                <p class="texto-secundario">Aquí aparecerán tus archivos descargados.</p>
             </section>
 
+            <!-- Botón Flotante SALA + -->
             <button class="boton-crear-sala" onclick="abrirModalCrearSala()" title="Crear nueva sala">
                 <span>SALA</span>
                 <i class="fa-solid fa-plus"></i>
             </button>
         </main>
 
+        <!-- Panel Lateral Derecho -->
         <aside class="panel-amigos-activos">
             <h3>Amigos Activos</h3>
-            <p class="lista-activos-vacia">No hay amigos activos en este momento</p>
+            <p class="lista-activos-vacia">No hay amigos activos en este momento.</p>
         </aside>
 
     </div>
@@ -475,7 +491,12 @@
         }
 
         function abrirModalCrearSala() {
-            alert("Abre el modal para la creación de la sala.");
+            <% if (esInvitado) { %>
+                alert("Debes iniciar sesión para crear una sala.");
+                window.location.href = "login.jsp";
+            <% } else { %>
+                alert("Abre el modal para la creación de la sala.");
+            <% } %>
         }
     </script>
 </body>
