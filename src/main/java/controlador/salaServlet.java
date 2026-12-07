@@ -1,0 +1,71 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/JSP_Servlet/Servlet.java to edit this template
+ */
+package controlador;
+
+import datos.salaDAO;
+import java.io.IOException;
+import java.util.UUID;
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+import modelo.sala;
+import modelo.usuario;
+/**
+ *
+ * @author luise
+ */
+@WebServlet(name = "CrearSalaServlet", urlPatterns = {"/CrearSalaServlet"})
+public class salaServlet extends HttpServlet {
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        
+        request.setCharacterEncoding("UTF-8");
+        HttpSession session = request.getSession(false);
+        usuario usuarioLogueado = (session != null) ? (usuario) session.getAttribute("usuarioLogueado") : null;
+
+        if (usuarioLogueado == null) {
+            response.sendRedirect("login.jsp?error=no_session");
+            return;
+        }
+        String nombre = request.getParameter("nombreSala");
+        String descripcion = request.getParameter("descripcionSala");
+
+        if (nombre != null && !nombre.trim().isEmpty()) {
+            String codigoInvitacion = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            sala nuevaSala = new sala(
+                nombre.trim(),
+                descripcion != null ? descripcion.trim() : "",
+                usuarioLogueado.getid(),
+                codigoInvitacion
+            );
+            salaDAO dao = new salaDAO();
+            boolean creada = dao.crearSala(nuevaSala);
+
+            if (creada) {
+                response.sendRedirect("main.jsp?status=sala_creada");
+            } else {
+                response.sendRedirect("main.jsp?error=error_sala");
+            }
+        } else {
+            response.sendRedirect("main.jsp?error=nombre_invalido");
+        }
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        response.sendRedirect("main.jsp");
+    }
+
+    @Override
+    public String getServletInfo() {
+        return "Controlador para el registro de salas e inclusión del creador";
+    }
+}
