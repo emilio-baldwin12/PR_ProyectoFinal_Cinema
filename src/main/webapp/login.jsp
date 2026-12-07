@@ -161,11 +161,13 @@
             <h1>¡Hola de nuevo!</h1>
             <p>Estamos muy entusiasmados de verte otra vez</p>
         </div>
-
-        <!-- Mensajes dinámicos controlados por Java dentro del JSP -->
         <% if ("credenciales".equals(error)) { %>
             <div class="alerta alerta-error">
                 Correo o contraseña incorrectos. Por favor intenta de nuevo.
+            </div>
+        <% } else if ("no_session".equals(error)) { %>
+            <div class="alerta alerta-error">
+                Debes iniciar sesión para acceder a esta página.
             </div>
         <% } else if ("exito".equals(registro)) { %>
             <div class="alerta alerta-exito">

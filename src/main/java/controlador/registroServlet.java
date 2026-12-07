@@ -78,11 +78,10 @@ public class registroServlet extends HttpServlet {
         int filasInsertadas = dao.registrar(nuevoUsuario);
 
         if (filasInsertadas > 0) {
-            // Redirigir al login en formato JSP
             response.sendRedirect("login.jsp?registro=exito");
         } else {
-            // Redirigir al registro en formato JSP
-            response.sendRedirect("registro.jsp?error=registro");
+            response
+                    .sendRedirect("registro.jsp?error=registro");
         }
     }
 }
