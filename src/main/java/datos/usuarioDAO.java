@@ -19,29 +19,31 @@ public class usuarioDAO{
     private static final String SQL_INSERT = "INSERT INTO usuario (nombre, apellido, correo, password, telefono, tipo_usuario) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String SQL_SELECT_BY_EMAIL = "SELECT * FROM usuario WHERE correo = ?";
 
-    public int registrar(usuario u){
-        Connection conn=null;
-        PreparedStatement ps=null;
-        int rows=0;
-        try{
-            conn=conexion.getConnection();
-            ps=conn.prepareStatement(SQL_INSERT);
-            ps.setString(1,u.getnombre());
-            ps.setString(2,u.getapellido());
-            ps.setString(3,u.getcorreo());
-            ps.setString(4,u.getpassword());
-            ps.setString(5,u.gettelefono());
-            ps.setString(6,u.gettipousuario());
-            rows=ps.executeUpdate();
-        }catch(SQLException ex){
+    public int registrar(usuario u) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        int rows = 0;
+        try {
+            conn = conexion.getConnection();
+            ps = conn.prepareStatement(SQL_INSERT);
+            String passwordHasheada = BCrypt.hashpw(u.getpassword(), BCrypt.gensalt());
+
+            ps.setString(1, u.getnombre());
+            ps.setString(2, u.getapellido());
+            ps.setString(3, u.getcorreo());
+            ps.setString(4, passwordHasheada);
+            ps.setString(5, u.gettelefono());
+            ps.setString(6, u.gettipousuario());
+
+            rows = ps.executeUpdate();
+        } catch (SQLException ex) {
             ex.printStackTrace(System.out);
-        }finally{
+        } finally {
             conexion.close(ps);
             conexion.close(conn);
         }
         return rows;
     }
-
     public usuario validar(String correo, String pass) {
         Connection conn = null;
         PreparedStatement ps = null;
@@ -56,21 +58,24 @@ public class usuarioDAO{
 
             if (rs.next()) {
                 String passwordHashBD = rs.getString("password");
-                
-                // Verificación de la contraseña ingresada contra el hash guardado en la BD
-                if (BCrypt.checkpw(pass, passwordHashBD)) {
-                    user = new usuario(
-                        rs.getInt("id"),
-                        rs.getString("nombre"),
-                        rs.getString("apellido"),
-                        rs.getString("correo"),
-                        passwordHashBD,
-                        rs.getString("telefono"),
-                        rs.getString("tipo_usuario")
-                    );
+
+                if (passwordHashBD != null && passwordHashBD.startsWith("$2")) {
+                    if (BCrypt.checkpw(pass, passwordHashBD)) {
+                        user = new usuario(
+                            rs.getInt("id"),
+                            rs.getString("nombre"),
+                            rs.getString("apellido"),
+                            rs.getString("correo"),
+                            passwordHashBD,
+                            rs.getString("telefono"),
+                            rs.getString("tipo_usuario")
+                        );
+                    }
+                } else {
+                    System.err.println("Advertencia: El usuario tiene una contraseña sin formato BCrypt válido.");
                 }
             }
-        } catch (SQLException e) {
+        } catch (Exception e) {
             e.printStackTrace(System.out);
         } finally {
             conexion.close(rs);

@@ -466,6 +466,24 @@
         </aside>
 
     </div>
+div id="modalUnirseSala" class="modal-overlay">
+        <div class="modal-contenedor">
+            <div class="modal-header">
+                <h3>Unirse a una sala</h3>
+                <p>Introduce un código de invitación a continuación para unirte a una sala existente.</p>
+            </div>
+            <form action="UnirseSalaServlet" method="POST">
+                <div class="campo-grupo">
+                    <label for="codigoInvitacion">Código de invitación</label>
+                    <input type="text" id="codigoInvitacion" name="codigoInvitacion" placeholder="Ej. A1B2C3D4" maxlength="20" required style="text-transform: uppercase;">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancelar" onclick="cerrarModalUnirseSala()">Cancelar</button>
+                    <button type="submit" class="btn-crear" style="background-color: #5865f2;">Unirse a la sala</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script>
         function cambiarPestana(nombrePestana, elemento) {
@@ -485,6 +503,9 @@
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-user-group"></i> <span>Amigos</span>';
             } else if (nombrePestana === 'peliculas') {
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-film"></i> <span>Películas</span>';
+                <% if (request.getAttribute("listaPeliculas") == null) { %>
+                    window.location.href = "peliculaServlet";
+                <% } %>
             } else if (nombrePestana === 'descargas') {
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-download"></i> <span>Descargas</span>';
             }
@@ -495,8 +516,25 @@
                 alert("Debes iniciar sesión para crear una sala.");
                 window.location.href = "login.jsp";
             <% } else { %>
-                alert("Abre el modal para la creación de la sala.");
+                document.getElementById('modalCrearSala').classList.add('activo');
             <% } %>
+        }
+
+        function cerrarModalCrearSala() {
+            document.getElementById('modalCrearSala').classList.remove('activo');
+        }
+
+        function abrirModalUnirseSala() {
+            <% if (esInvitado) { %>
+                alert("Debes iniciar sesión para unirte a una sala.");
+                window.location.href = "login.jsp";
+            <% } else { %>
+                document.getElementById('modalUnirseSala').classList.add('activo');
+            <% } %>
+        }
+
+        function cerrarModalUnirseSala() {
+            document.getElementById('modalUnirseSala').classList.remove('activo');
         }
     </script>
 </body>

@@ -17,7 +17,7 @@ import modelo.usuario;
  *
  * @author luise
  */
-@WebServlet(name = "loginServlet", urlPatterns = {"/loginServlet"})
+@WebServlet(name = "loginServlet", urlPatterns = {"/loginServlet", "/LoginServlet"})
 public class loginServlet extends HttpServlet {
 
 
@@ -50,24 +50,35 @@ public class loginServlet extends HttpServlet {
         
         request.setCharacterEncoding("UTF-8");
 
-        // 1. Obtener datos del formulario
+        // 1. Obtener credenciales del formulario
         String correo = request.getParameter("correo");
         String password = request.getParameter("password");
 
-        // 2. Validar credenciales con usuarioDAO (comparación BCrypt implícita)
+        // Validar que no lleguen campos vacíos
+        if (correo == null || password == null || correo.trim().isEmpty() || password.trim().isEmpty()) {
+            response.sendRedirect("login.jsp?error=credenciales");
+            return;
+        }
+
+        // 2. Validar credenciales con usuarioDAO (compara el hash BCrypt)
         usuarioDAO dao = new usuarioDAO();
-        usuario usuarioLogueado = dao.validar(correo, password);
+        usuario usuarioLogueado = dao.validar(correo.trim(), password.trim());
 
         if (usuarioLogueado != null) {
-            // 3. Crear o recuperar sesión HTTP y guardar al usuario
+            // 3. Crear o recuperar sesión HTTP y guardar el objeto usuario
             HttpSession session = request.getSession();
             session.setAttribute("usuarioLogueado", usuarioLogueado);
             
-            // Redirigir a la vista principal
-            response.sendRedirect("dashboard.html");
+            // Redirigir a la vista principal en JSP
+            response.sendRedirect("main.jsp");
         } else {
-            // Credenciales incorrectas
-            response.sendRedirect("login.html?error=credenciales");
+            // Credenciales incorrectas -> Redirigir a login.jsp con parámetro de error
+            response.sendRedirect("login.jsp?error=credenciales");
         }
+    }
+
+    @Override
+    public String getServletInfo() {
+        return "Controlador de inicio de sesión de usuarios";
     }
 }

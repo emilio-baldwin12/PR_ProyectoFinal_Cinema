@@ -16,7 +16,7 @@ import modelo.usuario;
  *
  * @author luise
  */
-@WebServlet(name = "registroServlet", urlPatterns = {"/registroServlet"})
+@WebServlet(name = "registroServlet", urlPatterns = {"/registroServlet", "/RegistroServlet"})
 public class registroServlet extends HttpServlet {
 
     /**
@@ -52,7 +52,7 @@ public class registroServlet extends HttpServlet {
      * @throws ServletException if a servlet-specific error occurs
      * @throws IOException if an I/O error occurs
      */
-    @Override
+@Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         
@@ -70,18 +70,36 @@ public class registroServlet extends HttpServlet {
             tipoUsuario = "cliente";
         }
 
-        // 2. Crear instancia del modelo usuario
-        usuario nuevoUsuario = new usuario(nombre, apellido, correo, password, telefono, tipoUsuario);
+        // 2. Validar que los campos obligatorios no vengan nulos o vacíos
+        if (nombre == null || correo == null || password == null ||
+            nombre.trim().isEmpty() || correo.trim().isEmpty() || password.trim().isEmpty()) {
+            response.sendRedirect("registro.jsp?error=registro");
+            return;
+        }
 
-        // 3. Insertar en la BD usando usuarioDAO
+        // 3. Crear instancia del modelo usuario
+        usuario nuevoUsuario = new usuario(
+            nombre.trim(), 
+            apellido != null ? apellido.trim() : "", 
+            correo.trim(), 
+            password.trim(), 
+            telefono != null ? telefono.trim() : "", 
+            tipoUsuario.trim()
+        );
+
+        // 4. Insertar en PostgreSQL mediante usuarioDAO
         usuarioDAO dao = new usuarioDAO();
         int filasInsertadas = dao.registrar(nuevoUsuario);
 
         if (filasInsertadas > 0) {
             response.sendRedirect("login.jsp?registro=exito");
         } else {
-            response
-                    .sendRedirect("registro.jsp?error=registro");
+            response.sendRedirect("registro.jsp?error=registro");
         }
+    }
+
+    @Override
+    public String getServletInfo() {
+        return "Controlador encargado de procesar el registro de usuarios";
     }
 }
