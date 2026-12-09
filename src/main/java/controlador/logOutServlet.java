@@ -17,7 +17,7 @@ import javax.servlet.http.HttpSession;
  *
  * @author luise
  */
-@WebServlet(name = "logOut", urlPatterns = {"/logOut"})
+@WebServlet(name = "logOutServlet", urlPatterns = {"/LogoutServlet", "/logOutServlet", "/logOut"})
 public class logOutServlet extends HttpServlet {
 
     /**
@@ -63,7 +63,48 @@ public class logOutServlet extends HttpServlet {
         if (session != null) {
             session.invalidate();//Invalida la sesión activa
         }
-        response.sendRedirect("login.html?logout=true");
+        response.setContentType("text/html;charset=UTF-8");
+        try (PrintWriter out = response.getWriter()) {
+            out.println("<!DOCTYPE html>");
+            out.println("<html lang='es'>");
+            out.println("<head>");
+            out.println("<meta charset='UTF-8'>");
+            out.println("<meta http-equiv='refresh' content='2.5;url=login.jsp'>");
+            out.println("<title>Cinema - Cerrando sesión</title>");
+            out.println("<style>");
+            out.println("  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }");
+            out.println("  body { background: radial-gradient(circle at center, #2b2d31 0%, #1e1f22 100%); color: #dbdee1; display: flex; align-items: center; justify-content: center; height: 100vh; }");
+            out.println("  .tarjeta-despedida { background-color: #2b2d31; padding: 36px 40px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); text-align: center; max-width: 400px; width: 90%; }");
+            out.println("  h1 { color: #f2f3f5; font-size: 24px; margin-bottom: 10px; }");
+            out.println("  p { color: #949ba4; font-size: 14px; margin-bottom: 20px; }");
+            out.println("  .barra-progreso { width: 100%; height: 4px; background-color: #1e1f22; border-radius: 2px; overflow: hidden; }");
+            out.println("  .progreso { width: 100%; height: 100%; background-color: #5865f2; animation: cargar 2.5s linear forwards; }");
+            out.println("  @keyframes cargar { from { width: 0%; } to { width: 100%; } }");
+            out.println("</style>");
+            out.println("</head>");
+            out.println("<body>");
+            out.println("  <div class='tarjeta-despedida'>");
+            out.println("    <h1>¡Hasta la próxima!</h1>");
+            out.println("    <p>Has cerrado sesión correctamente. Cerrando.....</p>");
+            out.println("    <div class='barra-progreso'><div class='progreso'></div></div>");
+            out.println("  </div>");
+            out.println("  <script>");
+            out.println("    setTimeout(function() { window.location.href = 'login.jsp'; }, 2500);");
+            out.println("  </script>");
+            out.println("</body>");
+            out.println("</html>");
+        }
+    }
+    
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        doGet(request, response);
+    }
+
+    @Override
+    public String getServletInfo() {
+        return "Controlador para cerrar la sesión del usuario";
     }
 }
 
