@@ -16,10 +16,12 @@ import modelo.sala;
  * @author luise
  */
 public class salaDAO {
-    private static final String SQL_INSERT="INSERT INTO sala (nombre, descripcion, id_creador, codigo_invitacion) VALUES (?, ?, ?, ?) RETURNING id";
-    private static final String SQL_INSERT_MIEMBRO="INSERT INTO sala_miembro (id_sala, id_usuario, rol_en_sala) VALUES (?, ?, ?)";
-    private static final String SQL_SELECT_BY_USUARIO="SELECT s.* FROM sala s INNER JOIN sala_miembro sm ON s.id = sm.id_sala WHERE sm.id_usuario = ?";
-    private static final String SQL_SELECT_BY_CODIGO="SELECT * FROM sala WHERE codigo_invitacion = ?";
+    private static final String SQL_INSERT = "INSERT INTO sala (nombre, descripcion, id_creador, codigo_invitacion) VALUES (?, ?, ?, ?) RETURNING id";
+    private static final String SQL_INSERT_MIEMBRO = "INSERT INTO sala_miembro (id_sala, id_usuario, rol_en_sala) VALUES (?, ?, ?) ON CONFLICT (id_sala, id_usuario) DO NOTHING";
+    private static final String SQL_INSERT_CANAL_DEFAULT = "INSERT INTO canal (id_sala, nombre, tipo) VALUES (?, ?, ?)";
+    private static final String SQL_SELECT_USUARIO = "SELECT s.* FROM sala s INNER JOIN sala_miembro sm ON s.id = sm.id_sala WHERE sm.id_usuario = ? ORDER BY s.id DESC";
+    private static final String SQL_SELECT_CODIGO = "SELECT * FROM sala WHERE codigo_invitacion = ?";
+    private static final String SQL_SELECT_ID = "SELECT * FROM sala WHERE id = ?";
 
     public boolean crearSala(sala s) {
         Connection conn = null;
@@ -66,7 +68,7 @@ public class salaDAO {
 
         try {
             conn = conexion.getConnection();
-            ps = conn.prepareStatement(SQL_SELECT_BY_USUARIO);
+            ps = conn.prepareStatement(SQL_SELECT_USUARIO);
             ps.setInt(1, idUsuario);
             rs = ps.executeQuery();
 
@@ -98,7 +100,7 @@ public class salaDAO {
 
         try {
             conn = conexion.getConnection();
-            ps = conn.prepareStatement(SQL_SELECT_BY_CODIGO);
+            ps = conn.prepareStatement(SQL_SELECT_CODIGO);
             ps.setString(1, codigo);
             rs = ps.executeQuery();
 
@@ -119,6 +121,27 @@ public class salaDAO {
             conexion.close(conn);
         }
         return s;
+    }
+    
+    public boolean agregarMiembro(int idSala, int idUsuario, String rol) {
+        Connection conn = null;
+        PreparedStatement ps = null;
+
+        try {
+            conn = conexion.getConnection();
+            ps = conn.prepareStatement(SQL_INSERT_MIEMBRO);
+            ps.setInt(1, idSala);
+            ps.setInt(2, idUsuario);
+            ps.setString(3, rol);
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException ex) {
+            ex.printStackTrace(System.out);
+        } finally {
+            conexion.close(ps);
+            conexion.close(conn);
+        }
+        return false;
     }
 }
 

@@ -20,7 +20,7 @@ import modelo.usuario;
  * @author luise
  */
 @WebServlet(name = "CrearSalaServlet", urlPatterns = {"/CrearSalaServlet"})
-public class salaServlet extends HttpServlet {
+public class CrearsalaServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)

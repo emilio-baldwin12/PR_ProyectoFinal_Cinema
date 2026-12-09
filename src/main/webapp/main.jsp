@@ -1,14 +1,25 @@
 <%-- 
     Document   : main
-    Created on : 1 dic 2026, 11:01:10‚ÄØa.m.
+    Created on : 1 dic 2026, 11:01:10 a.m.
     Author     : luise
 --%>
-<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="modelo.usuario" %>
+<%@ page import="modelo.pelicula" %>
+<%@ page import="modelo.sala" %>
+<%@ page import="datos.salaDAO" %>
+<%@ page import="java.util.List" %>
+<%@ page import="java.util.ArrayList" %>
 <%
     usuario user = (usuario) session.getAttribute("usuarioLogueado");
     boolean esInvitado = (user == null);
     String nombreUsuario = (!esInvitado) ? user.getnombre() : "Invitado";
+    List<pelicula> listaPeliculas = (List<pelicula>) request.getAttribute("listaPeliculas");
+
+    List<sala> misSalas = new ArrayList<>();
+    if (!esInvitado) {
+        salaDAO sDao = new salaDAO();
+        misSalas = sDao.listarPorUsuario(user.getid());
+    }
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -135,7 +146,7 @@
             margin: 4px 0;
         }
 
-        /* Men√∫ Lateral Secundario (B√∫squeda + Pesta√±as) */
+        /* Men˙ Lateral Secundario (B˙squeda + PestaÒas) */
         .menu-lateral {
             width: 240px;
             background-color: #2b2d31;
@@ -250,7 +261,7 @@
             color: #dbdee1;
         }
 
-        /* 3. √Årea Central (Contenido Principal) */
+        /* 3. ¡rea Central (Contenido Principal) */
         .contenido-principal {
             flex: 1;
             display: flex;
@@ -298,11 +309,18 @@
             font-size: 14px;
         }
 
-        /* Bot√≥n Flotante SALA + */
-        .boton-crear-sala {
+        /* Contenedor apilado de botones verdes en la esquina inferior derecha */
+        .contenedor-botones-salas {
             position: absolute;
             bottom: 24px;
             right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .boton-crear-sala, .boton-unirse-sala {
             padding: 12px 20px;
             border-radius: 8px;
             background-color: #23a55a;
@@ -313,13 +331,13 @@
             font-size: 14px;
             display: flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
             transition: transform 0.2s ease, background-color 0.2s ease;
-            z-index: 10;
         }
 
-        .boton-crear-sala:hover {
+        .boton-crear-sala:hover, .boton-unirse-sala:hover {
             background-color: #1a7f45;
             transform: scale(1.05);
         }
@@ -343,6 +361,133 @@
             color: #949ba4;
             font-size: 13px;
         }
+
+        /* Estilos para los Modales */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.activo {
+            display: flex;
+        }
+
+        .modal-contenedor {
+            background-color: #313338;
+            border-radius: 8px;
+            width: 440px;
+            padding: 24px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .modal-header h3 {
+            color: #f2f3f5;
+            font-size: 20px;
+        }
+
+        .modal-header p {
+            color: #949ba4;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        .campo-grupo {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .campo-grupo label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #b5bac1;
+            text-transform: uppercase;
+        }
+
+        .campo-grupo input, .campo-grupo textarea {
+            background-color: #1e1f22;
+            border: none;
+            border-radius: 4px;
+            padding: 10px;
+            color: #dbdee1;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 8px;
+        }
+
+        .btn-cancelar {
+            background: transparent;
+            border: none;
+            color: #f2f3f5;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .btn-confirmar {
+            background-color: #23a55a;
+            color: #ffffff;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-confirmar:hover {
+            background-color: #1a7f45;
+        }
+
+        /* Grilla de PelÌculas */
+        .grilla-peliculas {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .tarjeta-pelicula {
+            background-color: #2b2d31;
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border: 1px solid #1f2023;
+        }
+
+        .tarjeta-pelicula h4 {
+            color: #f2f3f5;
+            font-size: 16px;
+        }
+
+        .tarjeta-pelicula .genero {
+            font-size: 12px;
+            color: #5865f2;
+            font-weight: 600;
+        }
+
+        .tarjeta-pelicula .duracion {
+            font-size: 12px;
+            color: #949ba4;
+        }
     </style>
 </head>
 <body>
@@ -353,11 +498,11 @@
 
         <div class="contenedor-auth">
             <% if (esInvitado) { %>
-                <a href="login.jsp" class="btn-auth btn-login">Iniciar Sesi√≥n</a>
+                <a href="login.jsp" class="btn-auth btn-login">Iniciar SesiÛn</a>
                 <a href="registro.jsp" class="btn-auth btn-registro">Registrarse</a>
             <% } else { %>
                 <span class="texto-secundario" style="margin-right: 10px;"><%= nombreUsuario %></span>
-                <a href="LogoutServlet" class="btn-auth btn-login" title="Cerrar Sesi√≥n">
+                <a href="LogoutServlet" class="btn-auth btn-login" title="Cerrar SesiÛn">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </a>
             <% } %>
@@ -369,21 +514,28 @@
 
         <!-- Barra Lateral de Iconos (Salas) -->
         <aside class="barra-salas">
-            <div class="icono-sala activo" title="Inicio">
+            <a href="main.jsp" class="icono-sala activo" title="Inicio" style="text-decoration: none;">
                 <i class="fa-solid fa-house"></i>
-            </div>
+            </a>
             <div class="separador"></div>
-            
-            <div class="icono-sala" title="Sala General">
-                <i class="fa-solid fa-film"></i>
-            </div>
+
+            <% if (misSalas != null && !misSalas.isEmpty()) {
+                for (sala s : misSalas) { %>
+                    <a href="sala.jsp?id=<%= s.getid() %>"
+                       class="icono-sala"
+                       title="<%= s.getnombre() %> (CÛdigo: <%= s.getcodigoInvitacion() %>)"
+                       style="text-decoration: none; font-weight: bold;">
+                        <%= s.getnombre().substring(0, 1).toUpperCase() %>
+                    </a>
+            <%  }
+            } %>
         </aside>
 
-        <!-- Men√∫ Lateral Secundario -->
+        <!-- Men˙ Lateral Secundario -->
         <aside class="menu-lateral">
             <div>
                 <div class="barra-busqueda">
-                    <input type="text" placeholder="Busca o inicia una conversaci√≥n">
+                    <input type="text" placeholder="Busca o inicia una conversaciÛn">
                 </div>
 
                 <div class="lista-opciones">
@@ -393,7 +545,7 @@
                     </div>
                     <div class="opcion-menu" onclick="cambiarPestana('peliculas', this)">
                         <i class="fa-solid fa-film"></i>
-                        <span>Pel√≠culas</span>
+                        <span>PelÌculas</span>
                     </div>
                     <div class="opcion-menu" onclick="cambiarPestana('descargas', this)">
                         <i class="fa-solid fa-download"></i>
@@ -411,14 +563,14 @@
                     </div>
                     <div class="detalles-usuario">
                         <div class="nombre-usuario"><%= nombreUsuario %></div>
-                        <div class="texto-estado"><%= esInvitado ? "Sin sesi√≥n" : "En l√≠nea" %></div>
+                        <div class="texto-estado"><%= esInvitado ? "Sin sesiÛn" : "En lÌnea" %></div>
                     </div>
                 </div>
                 <% if (!esInvitado) { %>
                 <div class="controles-usuario">
                     <button title="Ajustes"><i class="fa-solid fa-gear"></i></button>
                     <a href="LogoutServlet" style="color: inherit;">
-                        <button title="Cerrar Sesi√≥n"><i class="fa-solid fa-right-from-bracket"></i></button>
+                        <button title="Cerrar SesiÛn"><i class="fa-solid fa-right-from-bracket"></i></button>
                     </a>
                 </div>
                 <% } %>
@@ -434,29 +586,50 @@
                 </div>
             </div>
 
-            <!-- Pesta√±a: Amigos -->
+            <!-- PestaÒa: Amigos -->
             <section id="pestana-amigos" class="contenido-pestana activa">
                 <h2>Lista de Amigos</h2>
-                <p class="texto-secundario">No hay amigos en l√≠nea en este momento.</p>
+                <p class="texto-secundario">No hay amigos en lÌnea en este momento.</p>
             </section>
 
-            <!-- Pesta√±a: Pel√≠culas -->
+            <!-- PestaÒa: PelÌculas -->
             <section id="pestana-peliculas" class="contenido-pestana">
-                <h2>Cat√°logo de Pel√≠culas</h2>
-                <p class="texto-secundario">Selecciona una pel√≠cula para ver en sala o transmitir.</p>
+                <h2>Cat·logo de PelÌculas</h2>
+                <p class="texto-secundario">Selecciona una pelÌcula para ver en sala o transmitir.</p>
+
+                <div class="grilla-peliculas">
+                    <% if (listaPeliculas != null && !listaPeliculas.isEmpty()) { 
+                        for (pelicula p : listaPeliculas) { %>
+                            <div class="tarjeta-pelicula">
+                                <h4><%= p.gettitulo() %></h4>
+                                <span class="genero"><%= p.getgenero() %></span>
+                                <span class="duracion"><i class="fa-regular fa-clock"></i> <%= p.getduracion() %> min</span>
+                                <p class="texto-secundario" style="font-size: 12px;"><%= p.getdescripcion() %></p>
+                            </div>
+                    <%  } 
+                       } else { %>
+                        <p class="texto-secundario" style="margin-top: 12px;">Haz clic en PelÌculas para cargar el cat·logo desde la BD.</p>
+                    <% } %>
+                </div>
             </section>
 
-            <!-- Pesta√±a: Descargas -->
+            <!-- PestaÒa: Descargas -->
             <section id="pestana-descargas" class="contenido-pestana">
                 <h2>Historial de Descargas</h2>
-                <p class="texto-secundario">Aqu√≠ aparecer√°n tus archivos descargados.</p>
+                <p class="texto-secundario">AquÌ aparecer·n tus archivos descargados.</p>
             </section>
 
-            <!-- Bot√≥n Flotante SALA + -->
-            <button class="boton-crear-sala" onclick="abrirModalCrearSala()" title="Crear nueva sala">
-                <span>SALA</span>
-                <i class="fa-solid fa-plus"></i>
-            </button>
+            <!-- Botones Verdes Apilados -->
+            <div class="contenedor-botones-salas">
+                <button class="boton-unirse-sala" onclick="abrirModalUnirseSala()" title="Unirse a una sala existente">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>UNIRSE</span>
+                </button>
+                <button class="boton-crear-sala" onclick="abrirModalCrearSala()" title="Crear nueva sala">
+                    <span>SALA</span>
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+            </div>
         </main>
 
         <!-- Panel Lateral Derecho -->
@@ -466,20 +639,47 @@
         </aside>
 
     </div>
-div id="modalUnirseSala" class="modal-overlay">
+
+    <!-- Modal para Crear Sala -->
+    <div id="modalCrearSala" class="modal-overlay">
+        <div class="modal-contenedor">
+            <div class="modal-header">
+                <h3>Personaliza tu sala</h3>
+                <p>Dale a tu nueva sala un nombre y una descripciÛn.</p>
+            </div>
+            <form action="CrearSalaServlet" method="POST">
+                <div class="campo-grupo">
+                    <label for="nombreSala">Nombre de la sala</label>
+                    <input type="text" id="nombreSala" name="nombreSala" placeholder="Ej. Cine Nocturno" required>
+                </div>
+                <br>
+                <div class="campo-grupo">
+                    <label for="descripcionSala">DescripciÛn</label>
+                    <textarea id="descripcionSala" name="descripcionSala" rows="3" placeholder="øQuÈ tipo de pelÌculas ver·n aquÌ?"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancelar" onclick="cerrarModalCrearSala()">Cancelar</button>
+                    <button type="submit" class="btn-confirmar">Crear Sala</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Unirse a Sala -->
+    <div id="modalUnirseSala" class="modal-overlay">
         <div class="modal-contenedor">
             <div class="modal-header">
                 <h3>Unirse a una sala</h3>
-                <p>Introduce un c√≥digo de invitaci√≥n a continuaci√≥n para unirte a una sala existente.</p>
+                <p>Introduce un cÛdigo de invitaciÛn a continuaciÛn para unirte a una sala existente.</p>
             </div>
             <form action="UnirseSalaServlet" method="POST">
                 <div class="campo-grupo">
-                    <label for="codigoInvitacion">C√≥digo de invitaci√≥n</label>
+                    <label for="codigoInvitacion">CÛdigo de invitaciÛn</label>
                     <input type="text" id="codigoInvitacion" name="codigoInvitacion" placeholder="Ej. A1B2C3D4" maxlength="20" required style="text-transform: uppercase;">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-cancelar" onclick="cerrarModalUnirseSala()">Cancelar</button>
-                    <button type="submit" class="btn-crear" style="background-color: #5865f2;">Unirse a la sala</button>
+                    <button type="submit" class="btn-confirmar">Unirse a la sala</button>
                 </div>
             </form>
         </div>
@@ -502,7 +702,7 @@ div id="modalUnirseSala" class="modal-overlay">
             if (nombrePestana === 'amigos') {
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-user-group"></i> <span>Amigos</span>';
             } else if (nombrePestana === 'peliculas') {
-                tituloEncabezado.innerHTML = '<i class="fa-solid fa-film"></i> <span>Pel√≠culas</span>';
+                tituloEncabezado.innerHTML = '<i class="fa-solid fa-film"></i> <span>PelÌculas</span>';
                 <% if (request.getAttribute("listaPeliculas") == null) { %>
                     window.location.href = "peliculaServlet";
                 <% } %>
@@ -513,7 +713,7 @@ div id="modalUnirseSala" class="modal-overlay">
 
         function abrirModalCrearSala() {
             <% if (esInvitado) { %>
-                alert("Debes iniciar sesi√≥n para crear una sala.");
+                alert("Debes iniciar sesiÛn para crear una sala.");
                 window.location.href = "login.jsp";
             <% } else { %>
                 document.getElementById('modalCrearSala').classList.add('activo');
@@ -526,7 +726,7 @@ div id="modalUnirseSala" class="modal-overlay">
 
         function abrirModalUnirseSala() {
             <% if (esInvitado) { %>
-                alert("Debes iniciar sesi√≥n para unirte a una sala.");
+                alert("Debes iniciar sesiÛn para unirte a una sala.");
                 window.location.href = "login.jsp";
             <% } else { %>
                 document.getElementById('modalUnirseSala').classList.add('activo');
