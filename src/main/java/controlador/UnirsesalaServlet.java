@@ -37,13 +37,12 @@ public class UnirsesalaServlet extends HttpServlet {
             sala salaEncontrada = dao.obtenerPorCodigo(codigo.trim().toUpperCase());
 
             if (salaEncontrada != null) {
-                dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(), "MEMBER");
+                dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(),"MEMBER");
+                red.GestorMulticast.enviarAviso(String.valueOf(salaEncontrada.getid()),"INGRESO",usuarioLogueado.getnombre()+" se ha unido a la sala");
                 response.sendRedirect("sala.jsp?id=" + salaEncontrada.getid());
             } else {
-                response.sendRedirect("main.jsp?error=codigo_invalido");
+                response.sendRedirect("main.jsp?error=codigo_vacio");
             }
-        } else {
-            response.sendRedirect("main.jsp?error=codigo_vacio");
         }
     }
 }

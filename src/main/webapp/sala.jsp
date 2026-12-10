@@ -667,7 +667,7 @@
         const video = document.getElementById('reproductorVideo');
         let videoReproduciendo = false;
 
-        // Copiar código de invitación
+        //Copiar código de invitación
         function copiarCodigo(codigo) {
             navigator.clipboard.writeText(codigo);
             const span = document.getElementById('textoCodigo');
@@ -675,7 +675,7 @@
             setTimeout(() => span.textContent = codigo, 1500);
         }
 
-        // Cambiar fuente del video
+        //Cambiar fuente del video
         function cambiarVideoSala() {
             const url = document.getElementById('inputUrlVideo').value.trim();
             if (!url) return;
@@ -684,7 +684,7 @@
             agregarMensajeChat("SISTEMA", "Se cargó un nuevo video en la sala.", true);
         }
 
-        // Renderizado de mensajes en el chat
+        //Renderizado de mensajes en el chat
         function agregarMensajeChat(autor, texto, esSistema = false) {
             const lista = document.getElementById('listaMensajes');
             const ahora = new Date();
@@ -721,14 +721,43 @@
             input.value = '';
         }
 
-        // Eventos del reproductor listos para sincronización UDP/WebSocket
+        //Eventos del reproductor listos para sincronización UDP/WebSocket
         video.addEventListener('play', () => {
             videoReproduciendo = true;
-        });// Aquí emitiremos SYNC|PLAY|video.currentTime por Socket
+        });
 
         video.addEventListener('pause', () => {
-            videoReproduciendo = false;// Aquí emitiremos SYNC|PAUSE|video.currentTime por Socket
+            videoReproduciendo = false;
         });
+
+        //Conexion con el multicast
+        const protocoloWs = window.location.protocol === "https:" ? "wss://" : "ws://";
+        const wsUrl = protocoloWs + window.location.host + "<%= request.getContextPath() %>/ws/sala/" + SALA_ID;
+        const socketSala = new WebSocket(wsUrl);
+
+        socketSala.onopen = function() {
+            const punto = document.getElementById('indicadorSocket');
+            const textoEstado = document.getElementById('textoEstadoSocket');
+            if (punto) punto.style.backgroundColor = '#23a55a';
+            if (textoEstado) textoEstado.textContent = 'Multicast Activo (230.0.0.1)';
+        };
+
+        socketSala.onmessage = function(event) {
+            const datos = event.data.split("|");
+            // Formato esperado: MULTICAST|ID_SALA|TIPO|MENSAJE
+            if (datos[0] === "MULTICAST" && datos.length >= 4) {
+                const tipo = datos[2];
+                const mensaje = datos.slice(3).join("|");
+                agregarMensajeChat("MULTICAST", "[MULTICAST - " + tipo + "] " + mensaje, true);
+            }
+        };
+
+        socketSala.onclose = function() {
+            const punto = document.getElementById('indicadorSocket');
+            const textoEstado = document.getElementById('textoEstadoSocket');
+            if (punto) punto.style.backgroundColor = '#f0b232';
+            if (textoEstado) textoEstado.textContent = 'Multicast Desconectado';
+        };
         (function iniciarWebGL() {
             const canvas = document.getElementById('webgl-cinema');
             const gl = canvas.getContext('webgl');
