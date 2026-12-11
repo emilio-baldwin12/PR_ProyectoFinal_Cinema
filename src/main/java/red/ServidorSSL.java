@@ -5,12 +5,17 @@
 package red;
 import datos.usuarioDAO;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -25,109 +30,180 @@ import modelo.usuario;
  *
  * @author luise
  */
-public class ServidorSSL implements Runnable {
+public class ServidorSSL {
 
-    private static final int PUERTO_SSL=8443;
-    private static final String RUTA_KEYSTORE="config/server_keystore.jks";
-    private static final String PASS_KEYSTORE="cinema123";
-    private volatile boolean activo=true;
+    private static final int PUERTO_SSL = 8443;
+    private static final String PASS_KEYSTORE = "cinema123";
+    private static final int CLIENT_TIMEOUT_MS = 15000;
+    private static ServidorSSL instancia;
     private SSLServerSocket serverSocket;
-    private final ExecutorService poolHilos=Executors.newCachedThreadPool();
+    private ExecutorService poolHilos;
+    private volatile boolean activo = false;
+    private String rutaBaseWeb = null;
 
-    @Override
-    public void run(){
-        try{ //Cargar el KeyStore
-            KeyStore keyStore=KeyStore.getInstance("JKS");
-            try (FileInputStream fizz=new FileInputStream(RUTA_KEYSTORE)){
-                keyStore.load(fizz,PASS_KEYSTORE.toCharArray());
-            }
-            //Inicializando
-            KeyManagerFactory kmf=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-            kmf.init(keyStore,PASS_KEYSTORE.toCharArray());
-            SSLContext sslContext = SSLContext.getInstance("TLS");
-            sslContext.init(kmf.getKeyManagers(),null,null);
-            SSLServerSocketFactory factory = sslContext.getServerSocketFactory();//Creacion y restricccion protocolos/cipher suites seguros
-            serverSocket = (SSLServerSocket) factory.createServerSocket(PUERTO_SSL);
-            serverSocket.setEnabledProtocols(new String[]{"TLSv1.2", "TLSv1.3"});
-            System.out.println("[SSL-SERVER] Escuchando conexiones seguras en puerto "+PUERTO_SSL);
+    private ServidorSSL() {
+    }
 
-            while(activo){
-                try{
-                    SSLSocket clienteSSL=(SSLSocket) serverSocket.accept();
-                    poolHilos.execute(()->atenderClienteSSL(clienteSSL));
-                }catch(SSLException e){
-                    System.err.println("[SSL-SERVER] Fallo de handshake TLS: "+ e.getMessage());
+    public static synchronized ServidorSSL getInstancia() {
+        if (instancia == null) {
+            instancia = new ServidorSSL();
+        }
+        return instancia;
+    }
+
+    public void setRutaBaseWeb(String rutaBaseWeb) {
+        this.rutaBaseWeb = rutaBaseWeb;
+    }
+
+    private File localizarKeyStore() throws FileNotFoundException {
+        String[] rutasCandidatas = new String[]{
+            "config/server_keystore.jks",rutaBaseWeb != null ? rutaBaseWeb + File.separator + "config" + File.separator + "server_keystore.jks" : "",
+            rutaBaseWeb != null ? rutaBaseWeb + File.separator + "WEB-INF" + File.separator + "config" + File.separator + "server_keystore.jks" : "",
+            System.getProperty("user.home") + File.separator + "OneDrive" + File.separator + "Documentos"+ File.separator + "NetBeansProjects" + File.separator + "Cinema" + File.separator + "config" + File.separator + "server_keystore.jks",
+            System.getProperty("user.home") + File.separator + "Documents"+ File.separator + "NetBeansProjects" + File.separator + "Cinema" + File.separator + "config" + File.separator + "server_keystore.jks"
+        };
+
+        for (String ruta : rutasCandidatas) {
+            if (ruta != null && !ruta.isEmpty()) {
+                File f = new File(ruta);
+                if (f.exists() && f.isFile()) {
+                    return f;
                 }
             }
-        }catch(Exception e){
-            System.err.println("[SSL-SERVER] Error crítico al iniciar: "+e.getMessage());
-            e.printStackTrace();
-        } finally {
-            detener();
+        }
+        throw new FileNotFoundException("No se encontró server_keystore.jks en config/. Verifica la carpeta config/ en la raíz del proyecto.");
+    }
+
+    public synchronized void iniciar() {
+        if (activo) return;
+
+        try {
+            File archivoKeyStore = localizarKeyStore();
+
+            KeyStore ks = KeyStore.getInstance("JKS");
+            try (FileInputStream fis = new FileInputStream(archivoKeyStore)) {
+                ks.load(fis, PASS_KEYSTORE.toCharArray());
+            }
+
+            KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            kmf.init(ks, PASS_KEYSTORE.toCharArray());
+
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(kmf.getKeyManagers(), null, null);
+
+            SSLServerSocketFactory factory = sslContext.getServerSocketFactory();
+            serverSocket = (SSLServerSocket) factory.createServerSocket(PUERTO_SSL);
+            serverSocket.setReuseAddress(true);
+            serverSocket.setEnabledProtocols(new String[]{"TLSv1.2", "TLSv1.3"});
+
+            poolHilos = Executors.newFixedThreadPool(10);
+            activo = true;
+
+            Thread hiloAceptador = new Thread(this::aceptarClientes, "Hilo-ServidorSSL-Cinema");
+            hiloAceptador.setDaemon(true);
+            hiloAceptador.start();
+
+            System.out.println("[SSL-SERVER] Escuchando conexiones seguras TLS en puerto " + PUERTO_SSL
+                    + " (KeyStore: " + archivoKeyStore.getAbsolutePath() + ")");
+
+        } catch (FileNotFoundException e) {
+            System.err.println("[SSL-CONFIG] " + e.getMessage());
+        } catch (GeneralSecurityException e) {
+            System.err.println("[SSL-SEGURIDAD] Error al inicializar certificado/TLS: " + e.getMessage());
+        } catch (IOException e) {
+            System.err.println("[SSL-RED] No se pudo abrir el puerto " + PUERTO_SSL + ": " + e.getMessage());
         }
     }
 
-    private void atenderClienteSSL(SSLSocket socket) {
-        try(
-            BufferedReader in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
-            PrintWriter out=new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)
-        ){
-            String peticion=in.readLine();
-            if(peticion==null || peticion.isBlank()) {
-                out.println("ERROR|PETICION_VACIA");
-                return;
+    private void aceptarClientes() {
+        while (activo && serverSocket != null && !serverSocket.isClosed()) {
+            try {
+                SSLSocket clienteSSL = (SSLSocket) serverSocket.accept();
+                poolHilos.submit(() -> atenderClienteSSL(clienteSSL));
+            } catch (SocketException e) {
+                if (activo) {
+                    System.err.println("[SSL-SOCKET] Error al aceptar conexión: " + e.getMessage());
+                }
+            } catch (IOException e) {
+                if (activo) {
+                    System.err.println("[SSL-RED] Error de E/S en accept(): " + e.getMessage());
+                }
             }
-            //Protocolo:COMANDO|PARAM1|PARAM2
-            String[] partes = peticion.split("\\|");
-            String comando = partes[0].trim().toUpperCase();
-            switch(comando){
+        }
+    }
+
+    private void atenderClienteSSL(SSLSocket clienteSSL) {
+        try (
+            SSLSocket socket = clienteSSL;
+            BufferedReader entrada = new BufferedReader(
+                new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            PrintWriter salida = new PrintWriter(
+                new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)
+        ) {
+            socket.setSoTimeout(CLIENT_TIMEOUT_MS);
+            socket.startHandshake();
+
+            String peticion = entrada.readLine();
+            if (peticion == null || peticion.trim().isEmpty()) {
+                throw new IllegalArgumentException("Petición vacía recibida por canal SSL.");
+            }
+
+            String[] partes = peticion.trim().split("\\|");
+            String comando = partes[0].toUpperCase();
+
+            switch (comando) {
                 case "AUTH":
-                    if(partes.length==3){
-                        usuarioDAO dao=new usuarioDAO();
-                        usuario user =dao.validar(partes[1].trim(), partes[2].trim());
-                        if (user != null) {
-                            out.println("OK|AUTH_EXITOSA|" + user.getid() + "|" + user.getnombre() + "|" + user.gettipousuario());
-                        }else{
-                            out.println("ERROR|CREDENCIALES_INVALIDAS");
-                        }
-                    }else{
-                        out.println("ERROR|FORMATO_AUTH_INVALIDO");
+                    if (partes.length < 3) {
+                        throw new IllegalArgumentException("Formato esperado: AUTH|correo|password");
+                    }
+                    usuarioDAO uDao = new usuarioDAO();
+                    usuario u = uDao.validar(partes[1], partes[2]);
+                    if (u != null) {
+                        salida.println("OK|AUTH|" + u.getid() + "|" + u.getnombre());
+                    } else {
+                        salida.println("ERROR|CREDENCIALES_INVALIDAS");
                     }
                     break;
+
                 case "CONTROL":
-                    if (partes.length>=2){
-                        System.out.println("[SSL-CONTROL] Acción segura recibida: "+peticion);
-                        out.println("OK|CONTROL_PROCESADO");
-                    }else{
-                        out.println("ERROR|FORMATO_CONTROL_INVALIDO");
+                    if (partes.length < 3) {
+                        throw new IllegalArgumentException("Formato esperado: CONTROL|ACCION|ID_SALA");
                     }
+                    System.out.println("[SSL-CONTROL] Acción cifrada ejecutada: " + partes[1] + " en sala " + partes[2]);
+                    salida.println("OK|CONTROL|" + partes[1] + "|" + partes[2]);
                     break;
+
                 default:
-                    out.println("ERROR|COMANDO_DESCONOCIDO");
-                    break;
+                    throw new IllegalArgumentException("Comando SSL desconocido: " + comando);
             }
-        }catch(IOException e){
-            System.err.println("[SSL-SERVER] Error de E/S con cliente: " + e.getMessage());
-        }finally{
-            try{
-                if(!socket.isClosed()) socket.close();
-            }catch(IOException ignored){
-            }
+
+        } catch (SocketTimeoutException e) {
+            System.err.println("[SSL-TIMEOUT] Cliente inactivo desconectado: " + e.getMessage());
+        } catch (SSLException e) {
+            System.err.println("[SSL-SEGURIDAD] Error de cifrado/certificado TLS: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            System.err.println("[SSL-PROTOCOLO] Comando inválido recibido: " + e.getMessage());
+        } catch (IOException e) {
+            System.err.println("[SSL-RED] Error de E/S en socket seguro: " + e.getMessage());
         }
     }
-    public void detener(){
+
+    public synchronized void detener() {
         activo = false;
-        poolHilos.shutdown();
-        try{
-            if(serverSocket!=null&&!serverSocket.isClosed()) {
+        try {
+            if (serverSocket != null && !serverSocket.isClosed()) {
                 serverSocket.close();
+                System.out.println("[SSL-SERVER] Puerto seguro " + PUERTO_SSL + " cerrado correctamente.");
             }
-        } catch (IOException e){
-            System.err.println("[SSL-SERVER] Error al cerrar socket: "+e.getMessage());
+        } catch (IOException e) {
+            System.err.println("[SSL-RED] Error al cerrar ServidorSSL: " + e.getMessage());
+        }
+        if (poolHilos != null && !poolHilos.isShutdown()) {
+            poolHilos.shutdownNow();
         }
     }
-    
-    public static void main(String[] args){//prueba para validar sin levantar Tomcat 
-        new Thread(new ServidorSSL()).start();
+
+    public static void main(String[] args) {
+        getInstancia().iniciar();
     }
 }

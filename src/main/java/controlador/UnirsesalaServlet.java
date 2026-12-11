@@ -6,6 +6,7 @@ package controlador;
 
 import datos.salaDAO;
 import java.io.IOException;
+import java.sql.SQLException;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -14,6 +15,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import modelo.sala;
 import modelo.usuario;
+import red.GestorMulticast;
 
 @WebServlet(name = "UnirseSalaServlet", urlPatterns = {"/UnirseSalaServlet"})
 public class UnirsesalaServlet extends HttpServlet {
@@ -32,17 +34,48 @@ public class UnirsesalaServlet extends HttpServlet {
         }
 
         String codigo = request.getParameter("codigoInvitacion");
-        if (codigo != null && !codigo.trim().isEmpty()) {
-            salaDAO dao = new salaDAO();
+        if (codigo == null || codigo.trim().isEmpty()) {
+            response.sendRedirect("main.jsp?error=codigo_vacio");
+            return;
+        }
+
+        salaDAO dao = new salaDAO();
+        try {
             sala salaEncontrada = dao.obtenerPorCodigo(codigo.trim().toUpperCase());
 
             if (salaEncontrada != null) {
-                dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(),"MEMBER");
-                red.GestorMulticast.enviarAviso(String.valueOf(salaEncontrada.getid()),"INGRESO",usuarioLogueado.getnombre()+" se ha unido a la sala");
+                dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(), "MEMBER");
+
+                // Notificar por UDP Multicast a los miembros de la sala
+                GestorMulticast.enviarAviso(
+                    String.valueOf(salaEncontrada.getid()),
+                    "INGRESO",
+                    usuarioLogueado.getnombre() + " se ha unido a la sala"
+                );
+
                 response.sendRedirect("sala.jsp?id=" + salaEncontrada.getid());
             } else {
-                response.sendRedirect("main.jsp?error=codigo_vacio");
+                response.sendRedirect("main.jsp?error=codigo_invalido");
+            }
+        } catch (SQLException e) {
+            String sqlState = e.getSQLState();
+            System.err.println("[BD-ERROR] UnirseSala SQLState=" + sqlState + " | Mensaje=" + e.getMessage());
+
+            if ("22001".equals(sqlState)) {
+                response.sendRedirect("main.jsp?error=codigo_largo");
+            } else if ("23503".equals(sqlState)) {
+                response.sendRedirect("main.jsp?error=referencia_invalida");
+            } else if (sqlState != null && sqlState.startsWith("08")) {
+                response.sendRedirect("main.jsp?error=bd_caida");
+            } else {
+                response.sendRedirect("main.jsp?error=error_bd");
             }
         }
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        response.sendRedirect("main.jsp");
     }
 }

@@ -17,13 +17,19 @@ import javax.servlet.annotation.WebListener;
 public class InicializadorRedesListener implements ServletContextListener {
 
     @Override
-    public void contextInitialized(ServletContextEvent sce){
+    public void contextInitialized(ServletContextEvent sce) {
         System.out.println("*************INICIANDO SERVICIOS DE RED DE CINEMA*************");
         GestorMulticast.getInstancia().iniciar();
+
+        ServidorSSL ssl = ServidorSSL.getInstancia();
+        ssl.setRutaBaseWeb(sce.getServletContext().getRealPath("/"));
+        ssl.iniciar();
     }
+
     @Override
-    public void contextDestroyed(ServletContextEvent sce){
+    public void contextDestroyed(ServletContextEvent sce) {
         System.out.println("*************DETENIENDO SERVICIOS DE RED DE CINEMA*************");
         GestorMulticast.getInstancia().detener();
+        ServidorSSL.getInstancia().detener();
     }
 }

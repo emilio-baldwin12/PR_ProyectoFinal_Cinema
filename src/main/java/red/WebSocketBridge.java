@@ -30,10 +30,46 @@ public class WebSocketBridge {
     }
     @OnMessage
     public void onMessage(String mensaje, Session session, @PathParam("idSala") String idSala) {
-        if (mensaje.startsWith("AVISO|")) {
+        if (mensaje.startsWith("AVISO|")){//Avisos globales
             String texto = mensaje.substring(6);
             GestorMulticast.enviarAviso(idSala, "ANUNCIO", texto);
+            return;
         }
+        if (mensaje.startsWith("CHAT|")) {
+            String[] partes=mensaje.split("\\|", 4);
+            if(partes.length<4){
+                System.err.println("[PROTOCOLO-ERROR] Trama CHAT malformada descartada: " + mensaje);
+                return;
+            }
+
+            try{
+                int idSalaInt=Integer.parseInt(idSala);
+                int idUsuario=Integer.parseInt(partes[1]);
+                String nombreUsuario=partes[2].trim();
+                String contenido=partes[3].trim();
+
+                if (contenido.isEmpty()){
+                    return;
+                }
+                datos.mensajeDAO mDao=new datos.mensajeDAO();
+                int idCanal=mDao.obtenerIdCanalTexto(idSalaInt);
+                if (idCanal>0){
+                    mDao.guardarMensaje(idCanal,idUsuario,contenido);
+                } else {
+                    System.err.println("[BD-WARN] La sala "+idSalaInt+" no tiene canal creado; mensaje no persistido.");
+                }
+                Set<Session>grupo=sesionesPorSala.get(idSala);
+                if (grupo!= null){
+                    enviarASesiones(grupo,"CHAT|"+nombreUsuario+"|"+contenido);
+                }
+            } catch (NumberFormatException e) {
+                System.err.println("[PROTOCOLO-ERROR] ID numérico inválido en trama CHAT: " +e.getMessage());
+            } catch (java.sql.SQLException e) {
+                System.err.println("[BD-ERROR] Error al guardar mensaje SQLState=" +e.getSQLState()+" | " + e.getMessage());
+            }
+            return;
+        }
+        System.err.println("[PROTOCOLO-ERROR] Prefijo de trama desconocido: " + mensaje);
     }
     @OnClose
     public void onClose(Session session, @PathParam("idSala") String idSala) {

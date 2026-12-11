@@ -8,9 +8,10 @@
 <%@ page import="modelo.usuario" %>
 <%@ page import="modelo.sala" %>
 <%@ page import="datos.salaDAO" %>
+<%@ page import="datos.mensajeDAO" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.ArrayList" %>
-<%
+<%  
     usuario user = (usuario) session.getAttribute("usuarioLogueado");
     if (user == null) {
         response.sendRedirect("login.jsp?error=no_session");
@@ -49,6 +50,9 @@
 
     String nombreUsuario = user.getnombre();
     boolean esOwner = (salaActual.getidCreador() == user.getid());
+    
+    mensajeDAO mDao = new mensajeDAO();
+    List<String[]> historialChat = mDao.listarPorSala(salaActual.getid());
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -64,7 +68,6 @@
             box-sizing: border-box;
             font-family: 'gg sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
         }
-
         body {
             background-color: #313338;
             color: #dbdee1;
@@ -651,6 +654,21 @@
                     Bienvenido a <strong><%= salaActual.getnombre() %></strong>. Comparte el código
                     <strong><%= salaActual.getcodigoInvitacion() %></strong> para invitar amigos.
                 </div>
+
+                <% if (historialChat!= null) {
+                    for (String[] msg:historialChat) {
+                        String autorGuardado = msg[0].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+                        String textoGuardado = msg[1].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+                %>
+                    <div class="mensaje-item">
+                        <div class="mensaje-meta">
+                            <span class="mensaje-autor"><%= autorGuardado %></span>
+                            <span class="mensaje-hora">Guardado</span>
+                        </div>
+                        <div class="mensaje-cuerpo"><%= textoGuardado %></div>
+                    </div>
+                <%  }
+                } %>
             </div>
 
             <form class="form-chat" onsubmit="enviarMensajeLocal(event)">
@@ -663,11 +681,18 @@
 
     <script>
         const SALA_ID = <%= salaActual.getid() %>;
+        const USUARIO_ID = <%= user.getid() %>;
         const USUARIO_NOMBRE = "<%= nombreUsuario.replace("\"", "\\\"") %>";
         const video = document.getElementById('reproductorVideo');
         let videoReproduciendo = false;
 
-        //Copiar código de invitación
+        // Desplazar chat hasta el último mensaje guardado al cargar la sala
+        const listaInicial = document.getElementById('listaMensajes');
+        if (listaInicial) {
+            listaInicial.scrollTop = listaInicial.scrollHeight;
+        }
+
+        // Copiar código de invitación
         function copiarCodigo(codigo) {
             navigator.clipboard.writeText(codigo);
             const span = document.getElementById('textoCodigo');
@@ -675,7 +700,7 @@
             setTimeout(() => span.textContent = codigo, 1500);
         }
 
-        //Cambiar fuente del video
+        // Cambiar fuente del video
         function cambiarVideoSala() {
             const url = document.getElementById('inputUrlVideo').value.trim();
             if (!url) return;
@@ -684,7 +709,7 @@
             agregarMensajeChat("SISTEMA", "Se cargó un nuevo video en la sala.", true);
         }
 
-        //Renderizado de mensajes en el chat
+        // Renderizado de mensajes en el chat
         function agregarMensajeChat(autor, texto, esSistema = false) {
             const lista = document.getElementById('listaMensajes');
             const ahora = new Date();
@@ -711,17 +736,7 @@
             lista.scrollTop = lista.scrollHeight;
         }
 
-        function enviarMensajeLocal(e) {
-            e.preventDefault();
-            const input = document.getElementById('inputMensaje');
-            const texto = input.value.trim();
-            if (!texto) return;
-
-            agregarMensajeChat(USUARIO_NOMBRE, texto, false);
-            input.value = '';
-        }
-
-        //Eventos del reproductor listos para sincronización UDP/WebSocket
+        // Eventos del reproductor
         video.addEventListener('play', () => {
             videoReproduciendo = true;
         });
@@ -730,7 +745,9 @@
             videoReproduciendo = false;
         });
 
-        //Conexion con el multicast
+        // =========================================================================
+        // CONEXIÓN EN VIVO CON MULTICAST Y CHAT PERSISTENTE (WEBSOCKET BRIDGE)
+        // =========================================================================
         const protocoloWs = window.location.protocol === "https:" ? "wss://" : "ws://";
         const wsUrl = protocoloWs + window.location.host + "<%= request.getContextPath() %>/ws/sala/" + SALA_ID;
         const socketSala = new WebSocket(wsUrl);
@@ -739,16 +756,19 @@
             const punto = document.getElementById('indicadorSocket');
             const textoEstado = document.getElementById('textoEstadoSocket');
             if (punto) punto.style.backgroundColor = '#23a55a';
-            if (textoEstado) textoEstado.textContent = 'Multicast Activo (230.0.0.1)';
+            if (textoEstado) textoEstado.textContent = 'Multicast y Chat Activos (230.0.0.1)';
         };
 
         socketSala.onmessage = function(event) {
             const datos = event.data.split("|");
-            // Formato esperado: MULTICAST|ID_SALA|TIPO|MENSAJE
             if (datos[0] === "MULTICAST" && datos.length >= 4) {
                 const tipo = datos[2];
                 const mensaje = datos.slice(3).join("|");
                 agregarMensajeChat("MULTICAST", "[MULTICAST - " + tipo + "] " + mensaje, true);
+            } else if (datos[0] === "CHAT" && datos.length >= 3) {
+                const autor = datos[1];
+                const mensaje = datos.slice(2).join("|");
+                agregarMensajeChat(autor, mensaje, false);
             }
         };
 
@@ -756,12 +776,30 @@
             const punto = document.getElementById('indicadorSocket');
             const textoEstado = document.getElementById('textoEstadoSocket');
             if (punto) punto.style.backgroundColor = '#f0b232';
-            if (textoEstado) textoEstado.textContent = 'Multicast Desconectado';
+            if (textoEstado) textoEstado.textContent = 'Socket Desconectado';
         };
+
+        function enviarMensajeLocal(e) {
+            e.preventDefault();
+            const input = document.getElementById('inputMensaje');
+            const texto = input.value.trim();
+            if (!texto) return;
+
+            if (socketSala && socketSala.readyState === WebSocket.OPEN) {
+                socketSala.send("CHAT|" + USUARIO_ID + "|" + USUARIO_NOMBRE + "|" + texto);
+            } else {
+                agregarMensajeChat(USUARIO_NOMBRE, texto, false);
+            }
+            input.value = '';
+        }
+
+        // =========================================================================
+        // MOTOR WEBGL NATIVO
+        // =========================================================================
         (function iniciarWebGL() {
             const canvas = document.getElementById('webgl-cinema');
             const gl = canvas.getContext('webgl');
-            if (!gl) return; // Fallback silencioso si el navegador no soporta WebGL
+            if (!gl) return;
 
             const vsSource = `
                 attribute vec2 a_position;
@@ -786,14 +824,12 @@
                     vec2 centro = vec2(0.5 + (u_mouse.x - 0.5) * 0.12, 0.5 + (u_mouse.y - 0.5) * 0.12);
                     float dist = distance(uv, centro);
 
-                    // Halo ambiental estilo pantalla de cine (Blurple + Azul profundo)
                     float pulso = 0.85 + 0.15 * sin(u_time * (1.2 + u_playing * 2.0));
                     float halo = smoothstep(0.75, 0.05, dist) * (0.28 + u_playing * 0.22) * pulso;
 
                     vec3 colorBase = vec3(0.08, 0.085, 0.10);
                     vec3 colorLuz = mix(vec3(0.345, 0.396, 0.949), vec3(0.137, 0.647, 0.353), 0.25 * sin(u_time * 0.5) + 0.25);
 
-                    // Motas de polvo iluminadas por el proyector
                     vec2 grid = uv * vec2(32.0, 18.0);
                     vec2 id = floor(grid);
                     vec2 f = fract(grid) - 0.5;

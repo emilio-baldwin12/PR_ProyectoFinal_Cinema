@@ -23,40 +23,72 @@ public class salaDAO {
     private static final String SQL_SELECT_CODIGO = "SELECT * FROM sala WHERE codigo_invitacion = ?";
     private static final String SQL_SELECT_ID = "SELECT * FROM sala WHERE id = ?";
 
-    public boolean crearSala(sala s) {
+    public boolean crearSala(sala s) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
+        PreparedStatement psMiembro = null;
+        PreparedStatement psCanal = null;
         ResultSet rs = null;
 
         try {
             conn = conexion.getConnection();
+            conn.setAutoCommit(false);
+            
             ps = conn.prepareStatement(SQL_INSERT);
             ps.setString(1, s.getnombre());
             ps.setString(2, s.getdescripcion());
             ps.setInt(3, s.getidCreador());
             ps.setString(4, s.getcodigoInvitacion());
-
             rs = ps.executeQuery();
-            if (rs.next()) {
-                int idSalaGenerada = rs.getInt("id");
-
-                // Asignar al creador como miembro OWNER
-                PreparedStatement psMiembro = conn.prepareStatement(SQL_INSERT_MIEMBRO);
-                psMiembro.setInt(1, idSalaGenerada);
-                psMiembro.setInt(2, s.getidCreador());
-                psMiembro.setString(3, "OWNER");
-                psMiembro.executeUpdate();
-                conexion.close(psMiembro);
-                return true;
+            if (!rs.next()){
+                throw new SQLException("No se pudo obtener el ID de la sala creada");
             }
+            int idSalaGenerada = rs.getInt("id");
+            //Asignar al creador como miembro OWNER
+            psMiembro = conn.prepareStatement(SQL_INSERT_MIEMBRO);
+            psMiembro.setInt(1, idSalaGenerada);
+            psMiembro.setInt(2, s.getidCreador());
+            psMiembro.setString(3, "OWNER");
+            psMiembro.executeUpdate();
+
+            psCanal = conn.prepareStatement(SQL_INSERT_CANAL_DEFAULT);
+            psCanal.setInt(1, idSalaGenerada);
+            psCanal.setString(2, "general");
+            psCanal.setString(3, "TEXTO");
+            psCanal.addBatch();
+
+            psCanal.setInt(1, idSalaGenerada);
+            psCanal.setString(2, "sala-de-cine");
+            psCanal.setString(3, "CINE");
+            psCanal.addBatch();
+            psCanal.executeBatch();
+
+            conn.commit();
+            System.out.println("[BDR-TX] Sala " + idSalaGenerada + " creada con commit exitoso.");
+            return true;
+
         } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
+            if (conn != null) {
+                try{
+                    conn.rollback();
+                    System.err.println("[BDR-TX] Rollback ejecutado en crearSala: " + ex.getMessage());
+                } catch (SQLException rbEx) {
+                    System.err.println("[BDR-TX] Error en rollback: " + rbEx.getMessage());
+                }
+            }
+            throw ex;
         } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {}
+            }
             conexion.close(rs);
+            conexion.close(psCanal);
+            conexion.close(psMiembro);
             conexion.close(ps);
             conexion.close(conn);
         }
-        return false;
     }
 
 
@@ -82,8 +114,8 @@ public class salaDAO {
                 );
                 lista.add(s);
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
+        }catch (SQLException ex) {
+            System.err.println("[BD-ERROR] listarPorUsuario SQLState=" + ex.getSQLState() + " | " + ex.getMessage());
         } finally {
             conexion.close(rs);
             conexion.close(ps);
@@ -92,7 +124,7 @@ public class salaDAO {
         return lista;
     }
 
-    public sala obtenerPorCodigo(String codigo) {
+    public sala obtenerPorCodigo(String codigo) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         ResultSet rs = null;
@@ -113,8 +145,6 @@ public class salaDAO {
                     rs.getString("codigo_invitacion")
                 );
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(rs);
             conexion.close(ps);
@@ -122,8 +152,8 @@ public class salaDAO {
         }
         return s;
     }
-    
-    public boolean agregarMiembro(int idSala, int idUsuario, String rol) {
+
+    public boolean agregarMiembro(int idSala, int idUsuario, String rol) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
 
@@ -135,13 +165,10 @@ public class salaDAO {
             ps.setString(3, rol);
             ps.executeUpdate();
             return true;
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(ps);
             conexion.close(conn);
         }
-        return false;
     }
 }
 
