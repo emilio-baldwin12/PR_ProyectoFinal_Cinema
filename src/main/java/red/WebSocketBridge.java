@@ -186,4 +186,20 @@ public class WebSocketBridge {
         }
         return null;
     }
+    public static void enviarMensajeDesdeTCP(String idSala, String autor, String mensaje) {
+        Set<Session> grupo = sesionesPorSala.get(idSala);
+        if (grupo == null || grupo.isEmpty()) {
+            return;
+        }
+        String trama = "CHAT|" + autor + " [TCP]|" + mensaje;
+        for (Session s : grupo) {
+            if (s.isOpen()) {
+                try {
+                    s.getBasicRemote().sendText(trama);
+                } catch (IOException e) {
+                    System.err.println("[WS-BRIDGE] Error al reenviar mensaje TCP: " + e.getMessage());
+                }
+            }
+        }
+    }
 }
