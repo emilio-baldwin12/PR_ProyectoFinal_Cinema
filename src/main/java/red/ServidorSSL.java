@@ -37,6 +37,9 @@ import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
 import modelo.usuario;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 /**
  *
  * @author luise
@@ -47,16 +50,36 @@ public class ServidorSSL {
     private static final String NAME_KEYSTORE = ConfiguracionRed.get("ssl.keystore.archivo", "server_keystore.jks");
     private static final String PASS_KEYSTORE = ConfiguracionRed.get("ssl.keystore.password", "cinema123");
     private static final int CLIENT_TIMEOUT_MS = 15000;
+    private static final long TOKEN_TTL_MS = 60_000L;
+
+    private static final String[] PROTOCOLOS_SEGUROS = {
+        "TLSv1.2",
+        "TLSv1.3"
+    };
+
     private static final String[] CIPHER_SUITES_SEGURAS = {
-                                                                "TLS_AES_256_GCM_SHA384",
-                                                                "TLS_AES_128_GCM_SHA256",
-                                                                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-                                                                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
-                                                           };
+        "TLS_AES_256_GCM_SHA384",
+        "TLS_AES_128_GCM_SHA256",
+        "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+    };
+
     private static ServidorSSL instancia;
     private SSLServerSocket serverSocket;
     private ExecutorService poolHilos;
     private volatile boolean activo = false;
+
+    private static final Map<String, TokenSesion> tokensActivos = new ConcurrentHashMap<String, TokenSesion>();
+
+    private static class TokenSesion {
+        final usuario user;
+        final long expiraEnMs;
+
+        TokenSesion(usuario user, long expiraEnMs) {
+            this.user = user;
+            this.expiraEnMs = expiraEnMs;
+        }
+    }
 
     private ServidorSSL() {
     }
@@ -68,27 +91,44 @@ public class ServidorSSL {
         return instancia;
     }
 
+    private static void limpiarTokensExpirados() {
+        long ahora = System.currentTimeMillis();
+        tokensActivos.entrySet().removeIf(entry -> ahora > entry.getValue().expiraEnMs);
+    }
+
+    public static usuario consumirToken(String token) {
+        limpiarTokensExpirados();
+        if (token == null || token.trim().isEmpty()) {
+            return null;
+        }
+        TokenSesion sesion = tokensActivos.remove(token.trim());
+        if (sesion == null || System.currentTimeMillis() > sesion.expiraEnMs) {
+            return null;
+        }
+        return sesion.user;
+    }
+
     private InputStream abrirKeyStoreStream() throws FileNotFoundException {
         InputStream is = ServidorSSL.class.getClassLoader().getResourceAsStream(NAME_KEYSTORE);
         if (is != null) {
             return is;
         }
-        File f = new File("config" + File.separator+NAME_KEYSTORE);
+        File f = new File("config" + File.separator + NAME_KEYSTORE);
         if (f.exists() && f.isFile()) {
             return new FileInputStream(f);
         }
-        throw new FileNotFoundException("No se encontró "+NAME_KEYSTORE);
+        throw new FileNotFoundException("No se encontró " + NAME_KEYSTORE);
     }
 
-    private String[] filtrarCipherSuitesSoportadas(SSLServerSocket socket) {
-        Set<String> soportadas = new HashSet<String>(Arrays.asList(socket.getSupportedCipherSuites()));
-        List<String> activas = new ArrayList<String>();
-        for (String suite : CIPHER_SUITES_SEGURAS) {
-            if (soportadas.contains(suite)) {
-                activas.add(suite);
+    private String[] filtrarElementosSoportados(String[] disponibles, String[] permitidos) {
+        Set<String> soportados = new HashSet<String>(Arrays.asList(disponibles));
+        List<String> activos = new ArrayList<String>();
+        for (String item : permitidos) {
+            if (soportados.contains(item)) {
+                activos.add(item);
             }
         }
-        return activas.toArray(new String[0]);
+        return activos.toArray(new String[0]);
     }
 
     public synchronized void iniciar() {
@@ -103,24 +143,34 @@ public class ServidorSSL {
 
             KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             kmf.init(ks, PASS_KEYSTORE.toCharArray());
+
             SSLContext sslContext = SSLContext.getInstance("TLS");
             sslContext.init(kmf.getKeyManagers(), null, null);
+
             SSLServerSocketFactory factory = sslContext.getServerSocketFactory();
             serverSocket = (SSLServerSocket) factory.createServerSocket(PUERTO_SSL);
             serverSocket.setReuseAddress(true);
-            serverSocket.setEnabledProtocols(new String[]{"TLSv1.2", "TLSv1.3"});
 
-            String[] suites = filtrarCipherSuitesSoportadas(serverSocket);
+            String[] protocolos = filtrarElementosSoportados(serverSocket.getSupportedProtocols(), PROTOCOLOS_SEGUROS);
+            if (protocolos.length > 0) {
+                serverSocket.setEnabledProtocols(protocolos);
+            }
+
+            String[] suites = filtrarElementosSoportados(serverSocket.getSupportedCipherSuites(), CIPHER_SUITES_SEGURAS);
             if (suites.length > 0) {
                 serverSocket.setEnabledCipherSuites(suites);
             }
+
             poolHilos = Executors.newFixedThreadPool(10);
             activo = true;
+
             Thread hiloAceptador = new Thread(this::aceptarClientes, "Hilo-ServidorSSL-Cinema");
             hiloAceptador.setDaemon(true);
             hiloAceptador.start();
 
-            System.out.println("[SSL-SERVER] Escuchando en puerto "+PUERTO_SSL+" | CipherSuites activas: "+Arrays.toString(serverSocket.getEnabledCipherSuites()));
+            System.out.println("[SSL-SERVER] Escuchando en puerto " + PUERTO_SSL
+                    + " | Protocolos: " + Arrays.toString(serverSocket.getEnabledProtocols())
+                    + " | CipherSuites: " + Arrays.toString(serverSocket.getEnabledCipherSuites()));
 
         } catch (FileNotFoundException e) {
             System.err.println("[SSL-CONFIG] " + e.getMessage());
@@ -172,37 +222,59 @@ public class ServidorSSL {
                     if (partes.length != 3) {
                         throw new IllegalArgumentException("Formato esperado: AUTH|correo|password");
                     }
-                    usuarioDAO uDao = new usuarioDAO();
-                    usuario u = uDao.validar(partes[1].trim(), partes[2].trim());
-                    if (u != null) {
-                        salida.println("OK|AUTH_EXITOSA|" + u.getid() + "|" + u.getnombre() + "|" + u.gettipousuario());
-                    } else {
-                        salida.println("ERROR|CREDENCIALES_INVALIDAS");
+                    try {
+                        usuarioDAO uDao = new usuarioDAO();
+                        usuario u = uDao.validar(partes[1].trim(), partes[2].trim());
+                        if (u != null) {
+                            limpiarTokensExpirados();
+                            String token = UUID.randomUUID().toString();
+                            tokensActivos.put(token, new TokenSesion(u, System.currentTimeMillis() + TOKEN_TTL_MS));
+                            salida.println("OK|AUTH_EXITOSA|" + u.getid() + "|" + u.getnombre() + "|" + u.gettipousuario() + "|" + token);
+                        } else {
+                            salida.println("ERROR|CREDENCIALES_INVALIDAS");
+                        }
+                    } catch (SQLException e) {
+                        String sqlState = e.getSQLState();
+                        System.err.println("[SSL-BD] Error en AUTH SQLState=" + sqlState + " | " + e.getMessage());
+                        if (sqlState != null && sqlState.startsWith("08")) {
+                            salida.println("ERROR|BD_CAIDA");
+                        } else {
+                            salida.println("ERROR|BD_ERROR");
+                        }
                     }
                     break;
 
                 case "CONTROL":
-                    // Formato seguro: CONTROL|correo|password|idSala|ACCION
                     if (partes.length < 5) {
                         throw new IllegalArgumentException("Formato esperado: CONTROL|correo|password|idSala|ACCION");
                     }
-                    usuarioDAO daoCtrl = new usuarioDAO();
-                    usuario solicitante = daoCtrl.validar(partes[1].trim(), partes[2].trim());
-                    if (solicitante == null) {
-                        salida.println("ERROR|NO_AUTENTICADO");
-                        break;
-                    }
-                    int idSala = Integer.parseInt(partes[3].trim());
-                    String accion = partes[4].trim().toUpperCase();
+                    try {
+                        usuarioDAO daoCtrl = new usuarioDAO();
+                        usuario solicitante = daoCtrl.validar(partes[1].trim(), partes[2].trim());
+                        if (solicitante == null) {
+                            salida.println("ERROR|NO_AUTENTICADO");
+                            break;
+                        }
+                        int idSala = Integer.parseInt(partes[3].trim());
+                        String accion = partes[4].trim().toUpperCase();
 
-                    if (!esOwnerDeSala(solicitante.getid(), idSala)) {
-                        System.err.println("[SSL-AUTHZ] Usuario " + solicitante.getcorreo()+" sin permisos en sala "+idSala);
-                        salida.println("ERROR|NO_AUTORIZADO_SOLO_OWNER");
-                        break;
-                    }
+                        if (!esOwnerDeSala(solicitante.getid(), idSala)) {
+                            System.err.println("[SSL-AUTHZ] Usuario " + solicitante.getcorreo() + " sin permisos en sala " + idSala);
+                            salida.println("ERROR|NO_AUTORIZADO_SOLO_OWNER");
+                            break;
+                        }
 
-                    System.out.println("[SSL-CONTROL] Autorizado ("+solicitante.getnombre()+ "): "+accion+" en sala "+idSala);
-                    salida.println("OK|CONTROL|" + accion + "|" + idSala);
+                        System.out.println("[SSL-CONTROL] Autorizado (" + solicitante.getnombre() + "): " + accion + " en sala " + idSala);
+                        salida.println("OK|CONTROL|" + accion + "|" + idSala);
+                    } catch (SQLException e) {
+                        String sqlState = e.getSQLState();
+                        System.err.println("[SSL-BD] Error en CONTROL SQLState=" + sqlState + " | " + e.getMessage());
+                        if (sqlState != null && sqlState.startsWith("08")) {
+                            salida.println("ERROR|BD_CAIDA");
+                        } else {
+                            salida.println("ERROR|BD_ERROR");
+                        }
+                    }
                     break;
 
                 default:
@@ -222,7 +294,7 @@ public class ServidorSSL {
         }
     }
 
-    private boolean esOwnerDeSala(int idUsuario, int idSala) {
+    private boolean esOwnerDeSala(int idUsuario, int idSala) throws SQLException {
         String sql = "SELECT rol_en_sala FROM sala_miembro WHERE id_usuario = ? AND id_sala = ?";
         try (Connection conn = conexion.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -233,20 +305,19 @@ public class ServidorSSL {
                     return "OWNER".equalsIgnoreCase(rs.getString("rol_en_sala"));
                 }
             }
-        } catch (SQLException e) {
-            System.err.println("[SSL-BD] Error verificando permisos SQLState=" + e.getSQLState() + ": " + e.getMessage());
         }
         return false;
     }
 
     public synchronized void detener() {
         activo = false;
+        tokensActivos.clear();
         try {
             if (serverSocket != null && !serverSocket.isClosed()) {
                 serverSocket.close();
                 System.out.println("[SSL-SERVER] Puerto seguro " + PUERTO_SSL + " cerrado correctamente.");
             }
-        }catch(IOException ioe) {
+        } catch (IOException ioe) {
             System.err.println("[SSL-RED] Error al cerrar ServidorSSL: " + ioe.getMessage());
         }
         if (poolHilos != null && !poolHilos.isShutdown()) {

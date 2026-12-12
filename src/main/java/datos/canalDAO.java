@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package datos;
+
 import config.conexion;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -11,17 +12,21 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import modelo.canal;
+
 /**
  *
  * @author luise
  */
 public class canalDAO {
+
     private static final String INSERT = "INSERT INTO canal (id_sala, nombre, tipo) VALUES (?, ?, ?)";
     private static final String SELECT_SALA = "SELECT * FROM canal WHERE id_sala = ? ORDER BY id ASC";
     private static final String SELECT_ID = "SELECT * FROM canal WHERE id = ?";
+    private static final String DELETE_MENSAJES = "DELETE FROM mensaje WHERE id_canal = ?";
+    private static final String DELETE_LLAMADAS = "DELETE FROM llamada WHERE id_canal = ?";
     private static final String DELETE = "DELETE FROM canal WHERE id = ?";
-    
-    public boolean insertar(canal c) {
+
+    public boolean insertar(canal c) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         int rows = 0;
@@ -34,8 +39,6 @@ public class canalDAO {
             ps.setString(3, c.gettipo());
 
             rows = ps.executeUpdate();
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(ps);
             conexion.close(conn);
@@ -43,8 +46,7 @@ public class canalDAO {
         return rows > 0;
     }
 
-
-    public List<canal> listarPorSala(int idSala) {
+    public List<canal> listarPorSala(int idSala) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         ResultSet rs = null;
@@ -65,8 +67,6 @@ public class canalDAO {
                 );
                 lista.add(c);
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(rs);
             conexion.close(ps);
@@ -74,8 +74,8 @@ public class canalDAO {
         }
         return lista;
     }
-    
-    public canal obtenerPorId(int id) {
+
+    public canal obtenerPorId(int id) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         ResultSet rs = null;
@@ -95,8 +95,6 @@ public class canalDAO {
                     rs.getString("tipo")
                 );
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(rs);
             conexion.close(ps);
@@ -104,21 +102,50 @@ public class canalDAO {
         }
         return c;
     }
-    
-    public boolean eliminar(int id) {
+
+    public boolean eliminar(int id) throws SQLException {
         Connection conn = null;
-        PreparedStatement ps = null;
+        PreparedStatement psMsg = null;
+        PreparedStatement psLlamada = null;
+        PreparedStatement psCanal = null;
         int rows = 0;
 
         try {
             conn = conexion.getConnection();
-            ps = conn.prepareStatement(DELETE);
-            ps.setInt(1, id);
-            rows = ps.executeUpdate();
+            conn.setAutoCommit(false); // Inicia transacción ACID
+
+            psMsg = conn.prepareStatement(DELETE_MENSAJES);
+            psMsg.setInt(1, id);
+            psMsg.executeUpdate();
+
+            psLlamada = conn.prepareStatement(DELETE_LLAMADAS);
+            psLlamada.setInt(1, id);
+            psLlamada.executeUpdate();
+
+            psCanal = conn.prepareStatement(DELETE);
+            psCanal.setInt(1, id);
+            rows = psCanal.executeUpdate();
+
+            conn.commit(); // Confirma borrado de mensajes, llamadas y canal
         } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                    System.err.println("[BDR-TX] Rollback al eliminar canal " + id + ": " + ex.getMessage());
+                } catch (SQLException rbEx) {
+                    System.err.println("[BDR-TX] Error en rollback: " + rbEx.getMessage());
+                }
+            }
+            throw ex;
         } finally {
-            conexion.close(ps);
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {}
+            }
+            conexion.close(psCanal);
+            conexion.close(psLlamada);
+            conexion.close(psMsg);
             conexion.close(conn);
         }
         return rows > 0;

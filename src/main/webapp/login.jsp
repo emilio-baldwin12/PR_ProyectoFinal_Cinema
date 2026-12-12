@@ -191,10 +191,10 @@
                 <i class="fa-solid fa-shield-halved"></i>
                 <span>No se pudo establecer el túnel seguro SSL/TLS con el servidor de autenticación.</span>
             </div>
-        <% } else if ("exito".equals(registro)) { %>
-            <div class="alerta alerta-exito">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>¡Cuenta registrada correctamente! Ya puedes iniciar sesión.</span>
+        <% } else if ("bd_caida".equals(error)) { %>
+            <div class="alerta alerta-error">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>No se pudo conectar con la base de datos. Inténtalo más tarde.</span>
             </div>
         <% } else if ("true".equals(logout)) { %>
             <div class="alerta alerta-exito">
@@ -202,6 +202,8 @@
                 <span>Has cerrado sesión correctamente.</span>
             </div>
         <% } %>
+        
+        
 
         <!-- Formulario apuntando a LoginServlet (autenticación cifrada por SSLSocket) -->
         <form action="LoginServlet" method="POST">

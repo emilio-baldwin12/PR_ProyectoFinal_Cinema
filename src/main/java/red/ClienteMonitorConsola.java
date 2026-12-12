@@ -146,13 +146,25 @@ public class ClienteMonitorConsola {
                         }
                         break;
 
-                    case "0": //luise:opcion para autenticar el cliente TCP con usuario real de PostgreSQL
-                        System.out.print("Correo registrado: "); 
-                        String correoAuth = scanner.nextLine().trim(); 
-                        System.out.print("Password: "); 
-                        String passAuth = scanner.nextLine().trim(); 
-                        salidaTcp.println("AUTH|" + correoAuth + "|" + passAuth);
-                        break; 
+                    case "0": //luise: autenticar por canal seguro SSL y enviar solo el token opaco por TCP
+                        System.out.print("Correo registrado: ");
+                        String correoAuth = scanner.nextLine().trim();
+                        System.out.print("Password: ");
+                        String passAuth = scanner.nextLine().trim();
+                        try {
+                            String respSsl = ClienteSSLPrueba.enviarPeticionSegura("AUTH|" + correoAuth + "|" + passAuth); 
+                            if (respSsl != null && respSsl.startsWith("OK|AUTH_EXITOSA|")) {
+                                String[] datosSsl = respSsl.split("\\|");
+                                if (datosSsl.length >= 6) {
+                                    salidaTcp.println("TOKEN|" + datosSsl[5]);
+                                }
+                            } else {
+                                System.out.println("[SSL-AUTH] Acceso denegado: " + respSsl);
+                            }
+                        } catch (Exception ex) {
+                            System.err.println("[SSL-AUTH] Error de conexion segura: " + ex.getMessage());
+                        }
+                        break;
                 }
             }
 

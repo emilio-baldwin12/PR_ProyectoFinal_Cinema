@@ -202,4 +202,14 @@ public class WebSocketBridge {
             }
         }
     }
+    public static java.util.Map<String, Integer> obtenerConteoSalasWeb() {
+        java.util.Map<String, Integer> conteo = new java.util.HashMap<>();
+        sesionesPorSala.forEach((idSala, sesiones) -> {
+            if (sesiones != null && !sesiones.isEmpty()) {
+                conteo.put(idSala, sesiones.size());
+            }
+        });
+        return conteo;
+    }
+    
 }

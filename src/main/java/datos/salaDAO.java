@@ -170,5 +170,51 @@ public class salaDAO {
             conexion.close(conn);
         }
     }
+    
+    public boolean registrarDescarga(int idUsuario, int idPelicula) throws SQLException {
+    String sqlCheck = "SELECT id FROM pelicula WHERE id = ?";
+    String sqlInsert = "INSERT INTO descarga (id_usuario, id_pelicula, estado) VALUES (?, ?, 'COMPLETADA')";
+    Connection conn = null;
+
+    try {
+        conn = conexion.getConnection();
+        conn.setAutoCommit(false);
+
+        try (PreparedStatement psCheck = conn.prepareStatement(sqlCheck)) {
+            psCheck.setInt(1, idPelicula);
+            try (ResultSet rs = psCheck.executeQuery()) {
+                if (!rs.next()) {
+                    conn.rollback();
+                    return false;
+                }
+            }
+        }
+
+        try (PreparedStatement psInsert = conn.prepareStatement(sqlInsert)) {
+            psInsert.setInt(1, idUsuario);
+            psInsert.setInt(2, idPelicula);
+            psInsert.executeUpdate();
+        }
+
+        conn.commit(); 
+        return true;
+    } catch (SQLException e) {
+        if (conn != null) {
+            try {
+                conn.rollback();//Revierte todo si falla el INSERT
+            } catch (SQLException exRollback) {
+                System.err.println("[BD-ROLLBACK] Error al revertir descarga: " + exRollback.getMessage());
+            }
+        }
+        throw e;//Propaga al Servlet para clasificar SQLState
+    } finally {
+        if (conn != null) {
+            try {
+                conn.setAutoCommit(true);
+            } catch (SQLException ignored) {}
+            conexion.close(conn);
+        }
+    }
+}
 }
 
