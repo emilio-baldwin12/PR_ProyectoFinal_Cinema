@@ -13,7 +13,6 @@
         response.sendRedirect("main.jsp");
         return;
     }
-
     // Capturar posibles mensajes de error o estado desde los Servlets
     String error = request.getParameter("error");
     String registro = request.getParameter("registro");
@@ -25,7 +24,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cinema - Iniciar Sesión</title>
-    <!-- FontAwesome para los íconos de la interfaz -->
+    <!--FontAwesome-->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * {
@@ -78,6 +77,10 @@
             font-weight: 500;
             margin-bottom: 20px;
             text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
 
         .alerta-error {
@@ -142,6 +145,9 @@
             margin-top: 20px;
             font-size: 14px;
             color: #949ba4;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
         .pie-login a {
@@ -152,6 +158,14 @@
         .pie-login a:hover {
             text-decoration: underline;
         }
+
+        .badge-tls {
+            font-size: 12px;
+            color: #23a55a;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
     </style>
 </head>
 <body>
@@ -161,25 +175,35 @@
             <h1>¡Hola de nuevo!</h1>
             <p>Estamos muy entusiasmados de verte otra vez</p>
         </div>
+
         <% if ("credenciales".equals(error)) { %>
             <div class="alerta alerta-error">
-                Correo o contraseña incorrectos. Por favor intenta de nuevo.
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>Correo o contraseña incorrectos. Por favor intenta de nuevo.</span>
             </div>
         <% } else if ("no_session".equals(error)) { %>
             <div class="alerta alerta-error">
-                Debes iniciar sesión para acceder a esta página.
+                <i class="fa-solid fa-lock"></i>
+                <span>Debes iniciar sesión para acceder a esta página.</span>
+            </div>
+        <% } else if ("ssl_error".equals(error)) { %>
+            <div class="alerta alerta-error">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>No se pudo establecer el túnel seguro SSL/TLS con el servidor de autenticación.</span>
             </div>
         <% } else if ("exito".equals(registro)) { %>
             <div class="alerta alerta-exito">
-                ¡Cuenta registrada correctamente! Ya puedes iniciar sesión.
+                <i class="fa-solid fa-circle-check"></i>
+                <span>¡Cuenta registrada correctamente! Ya puedes iniciar sesión.</span>
             </div>
         <% } else if ("true".equals(logout)) { %>
             <div class="alerta alerta-exito">
-                Has cerrado sesión correctamente.
+                <i class="fa-solid fa-circle-check"></i>
+                <span>Has cerrado sesión correctamente.</span>
             </div>
         <% } %>
 
-        <!-- Formulario apuntando a tu LoginServlet -->
+        <!-- Formulario apuntando a LoginServlet (autenticación cifrada por SSLSocket) -->
         <form action="LoginServlet" method="POST">
             <div class="grupo-campo">
                 <label for="correo">Correo Electrónico</label>
@@ -195,7 +219,10 @@
         </form>
 
         <div class="pie-login">
-            ¿Necesitas una cuenta? <a href="registro.jsp">Registrarse</a>
+            <span>¿Necesitas una cuenta? <a href="registro.jsp">Registrarse</a></span>
+            <span class="badge-tls" title="Credenciales cifradas mediante TLSv1.3 en puerto 8443">
+                <i class="fa-solid fa-shield-halved"></i> SSL/TLS
+            </span>
         </div>
     </div>
 

@@ -4,8 +4,8 @@
  */
 package controlador;
 
-import datos.usuarioDAO;
 import java.io.IOException;
+import javax.net.ssl.SSLException;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import modelo.usuario;
+import red.ClienteSSLPrueba;
 /**
  *
  * @author luise
@@ -54,31 +55,48 @@ public class loginServlet extends HttpServlet {
         String correo = request.getParameter("correo");
         String password = request.getParameter("password");
 
-        // Validar que no lleguen campos vacíos
         if (correo == null || password == null || correo.trim().isEmpty() || password.trim().isEmpty()) {
             response.sendRedirect("login.jsp?error=credenciales");
             return;
         }
+        try {
+            String tramaAuth = "AUTH|" + correo.trim() + "|" + password.trim();
+            String respuestaSSL = ClienteSSLPrueba.enviarPeticionSegura(tramaAuth);
 
-        // 2. Validar credenciales con usuarioDAO (compara el hash BCrypt)
-        usuarioDAO dao = new usuarioDAO();
-        usuario usuarioLogueado = dao.validar(correo.trim(), password.trim());
+            if (respuestaSSL != null && respuestaSSL.startsWith("OK|AUTH_EXITOSA|")) {
+                String[] datos = respuestaSSL.split("\\|");
+                int idUsuario = Integer.parseInt(datos[2]);
+                String nombre = datos[3];
+                String tipoUsuario = (datos.length >= 5) ? datos[4] : "cliente";
 
-        if (usuarioLogueado != null) {
-            // 3. Crear o recuperar sesión HTTP y guardar el objeto usuario
-            HttpSession session = request.getSession();
-            session.setAttribute("usuarioLogueado", usuarioLogueado);
-            
-            // Redirigir a la vista principal en JSP
-            response.sendRedirect("main.jsp");
-        } else {
-            // Credenciales incorrectas -> Redirigir a login.jsp con parámetro de error
-            response.sendRedirect("login.jsp?error=credenciales");
+                usuario usuarioLogueado = new usuario(
+                    idUsuario,
+                    nombre,
+                    "",
+                    correo.trim(),
+                    "",
+                    "",
+                    tipoUsuario
+                );
+                // 3. Crear sesión HTTP y redirigir al dashboard
+                HttpSession session = request.getSession();
+                session.setAttribute("usuarioLogueado", usuarioLogueado);
+                response.sendRedirect("main.jsp");
+            } else {
+                response.sendRedirect("login.jsp?error=credenciales");
+            }
+
+        } catch (SSLException e) {
+            System.err.println("[LOGIN-SSL] Error de certificado o cifrado TLS: " + e.getMessage());
+            response.sendRedirect("login.jsp?error=ssl_error");
+        } catch (Exception e) {
+            System.err.println("[LOGIN-SSL] Error comunicando con ServidorSSL: " + e.getMessage());
+            response.sendRedirect("login.jsp?error=ssl_error");
         }
     }
 
     @Override
     public String getServletInfo() {
-        return "Controlador de inicio de sesión de usuarios";
+        return "Controlador de inicio de sesión autenticado mediante túnel SSL/TLS";
     }
 }

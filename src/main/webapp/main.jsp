@@ -3,10 +3,12 @@
     Created on : 1 dic 2026, 11:01:10 a.m.
     Author     : luise
 --%>
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="modelo.usuario" %>
 <%@ page import="modelo.pelicula" %>
 <%@ page import="modelo.sala" %>
 <%@ page import="datos.salaDAO" %>
+<%@ page import="datos.peliculasDAO" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.ArrayList" %>
 <%
@@ -16,14 +18,18 @@
     List<pelicula> listaPeliculas = (List<pelicula>) request.getAttribute("listaPeliculas");
 
     List<sala> misSalas = new ArrayList<>();
+    List<String[]> historialDescargas = new ArrayList<>();
     if (!esInvitado) {
         salaDAO sDao = new salaDAO();
         misSalas = sDao.listarPorUsuario(user.getid());
+
+        peliculasDAO pDao = new peliculasDAO();
+        historialDescargas = pDao.listarDescargasPorUsuario(user.getid());
     }
 %>
 <!DOCTYPE html>
 <html lang="es">
-<head>
+<head> 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cinema - Dashboard</title>
@@ -118,6 +124,7 @@
             align-items: center;
             padding: 12px 0;
             gap: 8px;
+            overflow-y: auto;
         }
 
         .icono-sala {
@@ -131,6 +138,7 @@
             color: #dbdee1;
             cursor: pointer;
             transition: all 0.2s ease;
+            flex-shrink: 0;
         }
 
         .icono-sala:hover, .icono-sala.activo {
@@ -144,9 +152,10 @@
             width: 32px;
             background-color: #35363c;
             margin: 4px 0;
+            flex-shrink: 0;
         }
 
-        /* Men˙ Lateral Secundario (B˙squeda + PestaÒas) */
+        /* Men√∫ Lateral Secundario (B√∫squeda + Pesta√±as) */
         .menu-lateral {
             width: 240px;
             background-color: #2b2d31;
@@ -261,7 +270,7 @@
             color: #dbdee1;
         }
 
-        /* 3. ¡rea Central (Contenido Principal) */
+        /* 3. √Årea Central (Contenido Principal) */
         .contenido-principal {
             flex: 1;
             display: flex;
@@ -455,10 +464,10 @@
             background-color: #1a7f45;
         }
 
-        /* Grilla de PelÌculas */
+        /* Grilla de Pel√≠culas */
         .grilla-peliculas {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
             gap: 16px;
             margin-top: 16px;
         }
@@ -488,6 +497,53 @@
             font-size: 12px;
             color: #949ba4;
         }
+
+        .pie-pelicula {
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid #1f2023;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-descargar-peli {
+            background-color: #5865f2;
+            color: #ffffff;
+            padding: 6px 10px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .btn-descargar-peli:hover {
+            background-color: #4752c4;
+        }
+
+        .item-descarga {
+            background-color: #2b2d31;
+            border: 1px solid #1f2023;
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .badge-estado {
+            background-color: rgba(35, 165, 90, 0.2);
+            color: #23a55a;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 700;
+        }
     </style>
 </head>
 <body>
@@ -498,11 +554,11 @@
 
         <div class="contenedor-auth">
             <% if (esInvitado) { %>
-                <a href="login.jsp" class="btn-auth btn-login">Iniciar SesiÛn</a>
+                <a href="login.jsp" class="btn-auth btn-login">Iniciar Sesi√≥n</a>
                 <a href="registro.jsp" class="btn-auth btn-registro">Registrarse</a>
             <% } else { %>
                 <span class="texto-secundario" style="margin-right: 10px;"><%= nombreUsuario %></span>
-                <a href="LogoutServlet" class="btn-auth btn-login" title="Cerrar SesiÛn">
+                <a href="LogoutServlet" class="btn-auth btn-login" title="Cerrar Sesi√≥n">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </a>
             <% } %>
@@ -523,7 +579,7 @@
                 for (sala s : misSalas) { %>
                     <a href="sala.jsp?id=<%= s.getid() %>"
                        class="icono-sala"
-                       title="<%= s.getnombre() %> (CÛdigo: <%= s.getcodigoInvitacion() %>)"
+                       title="<%= s.getnombre() %> (C√≥digo: <%= s.getcodigoInvitacion() %>)"
                        style="text-decoration: none; font-weight: bold;">
                         <%= s.getnombre().substring(0, 1).toUpperCase() %>
                     </a>
@@ -531,23 +587,23 @@
             } %>
         </aside>
 
-        <!-- Men˙ Lateral Secundario -->
+        <!-- Men√∫ Lateral Secundario -->
         <aside class="menu-lateral">
             <div>
                 <div class="barra-busqueda">
-                    <input type="text" placeholder="Busca o inicia una conversaciÛn">
+                    <input type="text" placeholder="Busca o inicia una conversaci√≥n">
                 </div>
 
                 <div class="lista-opciones">
-                    <div class="opcion-menu activa" onclick="cambiarPestana('amigos', this)">
+                    <div id="menu-amigos" class="opcion-menu activa" onclick="cambiarPestana('amigos', this)">
                         <i class="fa-solid fa-user-group"></i>
                         <span>Amigos</span>
                     </div>
-                    <div class="opcion-menu" onclick="cambiarPestana('peliculas', this)">
+                    <div id="menu-peliculas" class="opcion-menu" onclick="cambiarPestana('peliculas', this)">
                         <i class="fa-solid fa-film"></i>
-                        <span>PelÌculas</span>
+                        <span>Pel√≠culas</span>
                     </div>
-                    <div class="opcion-menu" onclick="cambiarPestana('descargas', this)">
+                    <div id="menu-descargas" class="opcion-menu" onclick="cambiarPestana('descargas', this)">
                         <i class="fa-solid fa-download"></i>
                         <span>Descargas</span>
                     </div>
@@ -563,14 +619,14 @@
                     </div>
                     <div class="detalles-usuario">
                         <div class="nombre-usuario"><%= nombreUsuario %></div>
-                        <div class="texto-estado"><%= esInvitado ? "Sin sesiÛn" : "En lÌnea" %></div>
+                        <div class="texto-estado"><%= esInvitado ? "Sin sesi√≥n" : "En l√≠nea" %></div>
                     </div>
                 </div>
                 <% if (!esInvitado) { %>
                 <div class="controles-usuario">
                     <button title="Ajustes"><i class="fa-solid fa-gear"></i></button>
                     <a href="LogoutServlet" style="color: inherit;">
-                        <button title="Cerrar SesiÛn"><i class="fa-solid fa-right-from-bracket"></i></button>
+                        <button title="Cerrar Sesi√≥n"><i class="fa-solid fa-right-from-bracket"></i></button>
                     </a>
                 </div>
                 <% } %>
@@ -586,16 +642,16 @@
                 </div>
             </div>
 
-            <!-- PestaÒa: Amigos -->
+            <!-- Pesta√±a: Amigos -->
             <section id="pestana-amigos" class="contenido-pestana activa">
                 <h2>Lista de Amigos</h2>
-                <p class="texto-secundario">No hay amigos en lÌnea en este momento.</p>
+                <p class="texto-secundario">No hay amigos en l√≠nea en este momento.</p>
             </section>
 
-            <!-- PestaÒa: PelÌculas -->
+            <!-- Pesta√±a: Pel√≠culas -->
             <section id="pestana-peliculas" class="contenido-pestana">
-                <h2>Cat·logo de PelÌculas</h2>
-                <p class="texto-secundario">Selecciona una pelÌcula para ver en sala o transmitir.</p>
+                <h2>Cat√°logo de Pel√≠culas</h2>
+                <p class="texto-secundario">Selecciona una pel√≠cula para descargar o transmitir en sala.</p>
 
                 <div class="grilla-peliculas">
                     <% if (listaPeliculas != null && !listaPeliculas.isEmpty()) { 
@@ -605,18 +661,44 @@
                                 <span class="genero"><%= p.getgenero() %></span>
                                 <span class="duracion"><i class="fa-regular fa-clock"></i> <%= p.getduracion() %> min</span>
                                 <p class="texto-secundario" style="font-size: 12px;"><%= p.getdescripcion() %></p>
+
+                                <div class="pie-pelicula">
+                                    <span class="duracion"><%= p.gettamanoGb() %> GB</span>
+                                    <a href="peliculaServlet?accion=descargar&id=<%= p.getid() %>"
+                                       target="_blank"
+                                       class="btn-descargar-peli">
+                                        <i class="fa-solid fa-download"></i> Descargar
+                                    </a>
+                                </div>
                             </div>
                     <%  } 
                        } else { %>
-                        <p class="texto-secundario" style="margin-top: 12px;">Haz clic en PelÌculas para cargar el cat·logo desde la BD.</p>
+                        <p class="texto-secundario" style="margin-top: 12px;">Cargando cat√°logo desde PostgreSQL...</p>
                     <% } %>
                 </div>
             </section>
 
-            <!-- PestaÒa: Descargas -->
+            <!-- Pesta√±a: Descargas -->
             <section id="pestana-descargas" class="contenido-pestana">
                 <h2>Historial de Descargas</h2>
-                <p class="texto-secundario">AquÌ aparecer·n tus archivos descargados.</p>
+                <% if (esInvitado) { %>
+                    <p class="texto-secundario">Inicia sesi√≥n para consultar y registrar tus descargas.</p>
+                <% } else if (historialDescargas != null && !historialDescargas.isEmpty()) { %>
+                    <p class="texto-secundario" style="margin-bottom: 12px;">Descargas registradas en PostgreSQL:</p>
+                    <% for (String[] d : historialDescargas) { %>
+                        <div class="item-descarga">
+                            <div>
+                                <strong style="color: #f2f3f5;"><%= d[1] %></strong>
+                                <div class="texto-secundario" style="font-size: 12px;">
+                                    <%= d[2] %> ‚Ä¢ <%= d[3] %> GB
+                                </div>
+                            </div>
+                            <span class="badge-estado"><%= d[4] %></span>
+                        </div>
+                    <% } %>
+                <% } else { %>
+                    <p class="texto-secundario">A√∫n no has descargado pel√≠culas.</p>
+                <% } %>
             </section>
 
             <!-- Botones Verdes Apilados -->
@@ -645,7 +727,7 @@
         <div class="modal-contenedor">
             <div class="modal-header">
                 <h3>Personaliza tu sala</h3>
-                <p>Dale a tu nueva sala un nombre y una descripciÛn.</p>
+                <p>Dale a tu nueva sala un nombre y una descripci√≥n.</p>
             </div>
             <form action="CrearSalaServlet" method="POST">
                 <div class="campo-grupo">
@@ -654,8 +736,8 @@
                 </div>
                 <br>
                 <div class="campo-grupo">
-                    <label for="descripcionSala">DescripciÛn</label>
-                    <textarea id="descripcionSala" name="descripcionSala" rows="3" placeholder="øQuÈ tipo de pelÌculas ver·n aquÌ?"></textarea>
+                    <label for="descripcionSala">Descripci√≥n</label>
+                    <textarea id="descripcionSala" name="descripcionSala" rows="3" placeholder="¬øQu√© tipo de pel√≠culas ver√°n aqu√≠?"></textarea>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-cancelar" onclick="cerrarModalCrearSala()">Cancelar</button>
@@ -670,11 +752,11 @@
         <div class="modal-contenedor">
             <div class="modal-header">
                 <h3>Unirse a una sala</h3>
-                <p>Introduce un cÛdigo de invitaciÛn a continuaciÛn para unirte a una sala existente.</p>
+                <p>Introduce un c√≥digo de invitaci√≥n a continuaci√≥n para unirte a una sala existente.</p>
             </div>
             <form action="UnirseSalaServlet" method="POST">
                 <div class="campo-grupo">
-                    <label for="codigoInvitacion">CÛdigo de invitaciÛn</label>
+                    <label for="codigoInvitacion">C√≥digo de invitaci√≥n</label>
                     <input type="text" id="codigoInvitacion" name="codigoInvitacion" placeholder="Ej. A1B2C3D4" maxlength="20" required style="text-transform: uppercase;">
                 </div>
                 <div class="modal-footer">
@@ -696,13 +778,15 @@
             });
 
             document.getElementById('pestana-' + nombrePestana).classList.add('activa');
-            elemento.classList.add('activa');
+            if (elemento) {
+                elemento.classList.add('activa');
+            }
 
             const tituloEncabezado = document.getElementById('titulo-encabezado');
             if (nombrePestana === 'amigos') {
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-user-group"></i> <span>Amigos</span>';
             } else if (nombrePestana === 'peliculas') {
-                tituloEncabezado.innerHTML = '<i class="fa-solid fa-film"></i> <span>PelÌculas</span>';
+                tituloEncabezado.innerHTML = '<i class="fa-solid fa-film"></i> <span>Pel√≠culas</span>';
                 <% if (request.getAttribute("listaPeliculas") == null) { %>
                     window.location.href = "peliculaServlet";
                 <% } %>
@@ -710,10 +794,13 @@
                 tituloEncabezado.innerHTML = '<i class="fa-solid fa-download"></i> <span>Descargas</span>';
             }
         }
+        <% if (listaPeliculas != null) { %>
+            cambiarPestana('peliculas', document.getElementById('menu-peliculas'));
+        <% } %>
 
         function abrirModalCrearSala() {
             <% if (esInvitado) { %>
-                alert("Debes iniciar sesiÛn para crear una sala.");
+                alert("Debes iniciar sesi√≥n para crear una sala.");
                 window.location.href = "login.jsp";
             <% } else { %>
                 document.getElementById('modalCrearSala').classList.add('activo');
@@ -726,7 +813,7 @@
 
         function abrirModalUnirseSala() {
             <% if (esInvitado) { %>
-                alert("Debes iniciar sesiÛn para unirte a una sala.");
+                alert("Debes iniciar sesi√≥n para unirte a una sala.");
                 window.location.href = "login.jsp";
             <% } else { %>
                 document.getElementById('modalUnirseSala').classList.add('activo');

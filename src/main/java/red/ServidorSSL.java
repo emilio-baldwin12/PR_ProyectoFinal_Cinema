@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
@@ -33,6 +34,7 @@ import modelo.usuario;
 public class ServidorSSL {
 
     private static final int PUERTO_SSL = 8443;
+    private static final String NAME_KEYSTORE = "server_keystore.jks";
     private static final String PASS_KEYSTORE = "cinema123";
     private static final int CLIENT_TIMEOUT_MS = 15000;
     private static ServidorSSL instancia;
@@ -40,6 +42,7 @@ public class ServidorSSL {
     private ExecutorService poolHilos;
     private volatile boolean activo = false;
     private String rutaBaseWeb = null;
+    
 
     private ServidorSSL() {
     }
@@ -55,34 +58,36 @@ public class ServidorSSL {
         this.rutaBaseWeb = rutaBaseWeb;
     }
 
-    private File localizarKeyStore() throws FileNotFoundException {
-        String[] rutasCandidatas = new String[]{
-            "config/server_keystore.jks",rutaBaseWeb != null ? rutaBaseWeb + File.separator + "config" + File.separator + "server_keystore.jks" : "",
-            rutaBaseWeb != null ? rutaBaseWeb + File.separator + "WEB-INF" + File.separator + "config" + File.separator + "server_keystore.jks" : "",
-            System.getProperty("user.home") + File.separator + "OneDrive" + File.separator + "Documentos"+ File.separator + "NetBeansProjects" + File.separator + "Cinema" + File.separator + "config" + File.separator + "server_keystore.jks",
-            System.getProperty("user.home") + File.separator + "Documents"+ File.separator + "NetBeansProjects" + File.separator + "Cinema" + File.separator + "config" + File.separator + "server_keystore.jks"
+    private InputStream abrirKeyStoreStream() throws FileNotFoundException {
+        InputStream is = ServidorSSL.class.getClassLoader().getResourceAsStream(NAME_KEYSTORE);
+        if (is != null) {
+            return is;
+        }
+        String[] rutasRespaldo = new String[]{
+            "config" + File.separator +NAME_KEYSTORE,rutaBaseWeb != null ? rutaBaseWeb + File.separator + "config" + File.separator + NAME_KEYSTORE : "",rutaBaseWeb != null ? rutaBaseWeb + File.separator + "WEB-INF" + File.separator + "config" + File.separator + NAME_KEYSTORE : ""
         };
 
-        for (String ruta : rutasCandidatas) {
+        for (String ruta : rutasRespaldo) {
             if (ruta != null && !ruta.isEmpty()) {
                 File f = new File(ruta);
                 if (f.exists() && f.isFile()) {
-                    return f;
+                    return new FileInputStream(f);
                 }
             }
         }
-        throw new FileNotFoundException("No se encontró server_keystore.jks en config/. Verifica la carpeta config/ en la raíz del proyecto.");
+
+        throw new FileNotFoundException("No se encontró " +NAME_KEYSTORE+" ni en src/main/resources ni en config/");
     }
 
     public synchronized void iniciar() {
-        if (activo) return;
+        if (activo) {
+            return;
+        }
 
         try {
-            File archivoKeyStore = localizarKeyStore();
-
             KeyStore ks = KeyStore.getInstance("JKS");
-            try (FileInputStream fis = new FileInputStream(archivoKeyStore)) {
-                ks.load(fis, PASS_KEYSTORE.toCharArray());
+            try (InputStream is = abrirKeyStoreStream()) {
+                ks.load(is, PASS_KEYSTORE.toCharArray());
             }
 
             KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
@@ -103,8 +108,7 @@ public class ServidorSSL {
             hiloAceptador.setDaemon(true);
             hiloAceptador.start();
 
-            System.out.println("[SSL-SERVER] Escuchando conexiones seguras TLS en puerto " + PUERTO_SSL
-                    + " (KeyStore: " + archivoKeyStore.getAbsolutePath() + ")");
+            System.out.println("[SSL-SERVER] Escuchando conexiones seguras (TLSv1.2/1.3) en puerto " + PUERTO_SSL);
 
         } catch (FileNotFoundException e) {
             System.err.println("[SSL-CONFIG] " + e.getMessage());
@@ -153,14 +157,14 @@ public class ServidorSSL {
 
             switch (comando) {
                 case "AUTH":
-                    if (partes.length < 3) {
+                    if (partes.length != 3) {
                         throw new IllegalArgumentException("Formato esperado: AUTH|correo|password");
                     }
                     usuarioDAO uDao = new usuarioDAO();
-                    usuario u = uDao.validar(partes[1], partes[2]);
-                    if (u != null) {
-                        salida.println("OK|AUTH|" + u.getid() + "|" + u.getnombre());
-                    } else {
+                    usuario u = uDao.validar(partes[1].trim(), partes[2].trim());
+                    if(u!=null) {
+                        salida.println("OK|AUTH_EXITOSA|" + u.getid() + "|" + u.getnombre() + "|" + u.gettipousuario());
+                    }else{
                         salida.println("ERROR|CREDENCIALES_INVALIDAS");
                     }
                     break;

@@ -6,6 +6,7 @@ package controlador;
 
 import datos.usuarioDAO;
 import java.io.IOException;
+import java.sql.SQLException;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -57,8 +58,7 @@ public class registroServlet extends HttpServlet {
             throws ServletException, IOException {
         
         request.setCharacterEncoding("UTF-8");
-        
-        // 1. Recuperar los campos del formulario de registro
+
         String nombre = request.getParameter("nombre");
         String apellido = request.getParameter("apellido");
         String correo = request.getParameter("correo");
@@ -70,34 +70,43 @@ public class registroServlet extends HttpServlet {
             tipoUsuario = "cliente";
         }
 
-        // 2. Validar que los campos obligatorios no vengan nulos o vacíos
         if (nombre == null || correo == null || password == null ||
             nombre.trim().isEmpty() || correo.trim().isEmpty() || password.trim().isEmpty()) {
-            response.sendRedirect("registro.jsp?error=registro");
+            response.sendRedirect("registro.jsp?error=campos_vacios");
             return;
         }
 
-        // 3. Crear instancia del modelo usuario
         usuario nuevoUsuario = new usuario(
-            nombre.trim(), 
-            apellido != null ? apellido.trim() : "", 
-            correo.trim(), 
-            password.trim(), 
-            telefono != null ? telefono.trim() : "", 
+            nombre.trim(),
+            apellido != null ? apellido.trim() : "",
+            correo.trim(),
+            password.trim(),
+            telefono != null ? telefono.trim() : "",
             tipoUsuario.trim()
         );
 
-        // 4. Insertar en PostgreSQL mediante usuarioDAO
         usuarioDAO dao = new usuarioDAO();
-        int filasInsertadas = dao.registrar(nuevoUsuario);
-
-        if (filasInsertadas > 0) {
-            response.sendRedirect("login.jsp?registro=exito");
-        } else {
-            response.sendRedirect("registro.jsp?error=registro");
+        try {
+            int filasInsertadas = dao.registrar(nuevoUsuario);
+            if (filasInsertadas > 0) {
+                response.sendRedirect("login.jsp?registro=exito");
+            } else {
+                response.sendRedirect("registro.jsp?error=registro");
+            }
+        }catch (SQLException e) {
+            String sqlState = e.getSQLState();
+            System.err.println("[BD-ERROR] RegistroServlet SQLState=" + sqlState + " | Mensaje=" + e.getMessage());
+            if ("23505".equals(sqlState)) {//violación de restricción única
+                response.sendRedirect("registro.jsp?error=correo_duplicado");
+            } else if ("22001".equals(sqlState)) {//truncamiento de datos de cadena: intentas guardar o convertir un texto (o valor de cadena) que es más largo que el tamaño máximo permitido por la columna o el tipo de dato destino
+                response.sendRedirect("registro.jsp?error=texto_largo");
+            } else if (sqlState != null && sqlState.startsWith("08")) {//por caída/fallo de comunicación
+                response.sendRedirect("registro.jsp?error=bd_caida");
+            } else {
+                response.sendRedirect("registro.jsp?error=registro");
+            }
         }
     }
-
     @Override
     public String getServletInfo() {
         return "Controlador encargado de procesar el registro de usuarios";

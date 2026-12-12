@@ -43,32 +43,29 @@ public class UnirsesalaServlet extends HttpServlet {
         try {
             sala salaEncontrada = dao.obtenerPorCodigo(codigo.trim().toUpperCase());
 
-            if (salaEncontrada != null) {
-                dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(), "MEMBER");
-
-                // Notificar por UDP Multicast a los miembros de la sala
-                GestorMulticast.enviarAviso(
-                    String.valueOf(salaEncontrada.getid()),
-                    "INGRESO",
-                    usuarioLogueado.getnombre() + " se ha unido a la sala"
-                );
-
-                response.sendRedirect("sala.jsp?id=" + salaEncontrada.getid());
-            } else {
+            if (salaEncontrada == null) {
                 response.sendRedirect("main.jsp?error=codigo_invalido");
+                return;
             }
+
+            dao.agregarMiembro(salaEncontrada.getid(), usuarioLogueado.getid(), "MEMBER");
+
+            GestorMulticast.enviarAviso(
+                String.valueOf(salaEncontrada.getid()),
+                "INGRESO",
+                usuarioLogueado.getnombre() + " se ha unido a la sala."
+            );
+
+            response.sendRedirect("sala.jsp?id=" + salaEncontrada.getid());
+
         } catch (SQLException e) {
             String sqlState = e.getSQLState();
-            System.err.println("[BD-ERROR] UnirseSala SQLState=" + sqlState + " | Mensaje=" + e.getMessage());
+            System.err.println("[BD-ERROR] UnirseSalaServlet SQLState=" + sqlState + " | Mensaje=" + e.getMessage());
 
-            if ("22001".equals(sqlState)) {
-                response.sendRedirect("main.jsp?error=codigo_largo");
-            } else if ("23503".equals(sqlState)) {
-                response.sendRedirect("main.jsp?error=referencia_invalida");
-            } else if (sqlState != null && sqlState.startsWith("08")) {
+            if (sqlState != null && sqlState.startsWith("08")) {
                 response.sendRedirect("main.jsp?error=bd_caida");
             } else {
-                response.sendRedirect("main.jsp?error=error_bd");
+                response.sendRedirect("main.jsp?error=error_union");
             }
         }
     }

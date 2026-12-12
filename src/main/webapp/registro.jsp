@@ -153,13 +153,34 @@
             <h1>Crear una cuenta</h1>
         </div>
 
-        <% if ("registro".equals(error)) { %>
+        <% if ("correo_duplicado".equals(error)) { %>
             <div class="alerta-error">
-                Ocurrió un error al registrar la cuenta. Inténtalo de nuevo.
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>Ese correo electrónico ya está registrado. Intenta iniciar sesión o usa otro.</span>
+            </div>
+        <% } else if ("texto_largo".equals(error)) { %>
+            <div class="alerta-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>Uno de los datos ingresados excede la longitud máxima permitida.</span>
+            </div>
+        <% } else if ("campos_vacios".equals(error)) { %>
+            <div class="alerta-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>Por favor completa todos los campos obligatorios.</span>
+            </div>
+        <% } else if ("bd_caida".equals(error)) { %>
+            <div class="alerta-error">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>No se pudo conectar con la base de datos. Inténtalo más tarde.</span>
+            </div>
+        <% } else if ("registro".equals(error)) { %>
+            <div class="alerta-error">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>Ocurrió un error al registrar la cuenta. Inténtalo de nuevo.</span>
             </div>
         <% } %>
 
-        <!-- Formulario que conecta con tu RegistroServlet -->
+        <!-- Coneccion con elServlet Registro -->
         <form action="RegistroServlet" method="POST">
             
             <div class="fila-doble">

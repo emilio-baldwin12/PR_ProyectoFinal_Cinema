@@ -20,10 +20,7 @@ public class InicializadorRedesListener implements ServletContextListener {
     public void contextInitialized(ServletContextEvent sce) {
         System.out.println("*************INICIANDO SERVICIOS DE RED DE CINEMA*************");
         GestorMulticast.getInstancia().iniciar();
-
-        ServidorSSL ssl = ServidorSSL.getInstancia();
-        ssl.setRutaBaseWeb(sce.getServletContext().getRealPath("/"));
-        ssl.iniciar();
+        ServidorSSL.getInstancia().iniciar();
     }
 
     @Override

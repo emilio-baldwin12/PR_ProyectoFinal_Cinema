@@ -23,7 +23,7 @@ public class peliculasDAO {
     private static final String SQL_INSERT_DESCARGA = "INSERT INTO descarga (id_usuario, id_pelicula, estado) VALUES (?, ?, ?)";
     private static final String SQL_HISTORIAL_DESCARGAS="SELECT d.id, p.titulo, p.genero, p.tamano_gb, d.estado " +
                                                         "FROM descarga d " +
-                                                        "INNER JOIN pelicula p ON d.id_pelicula = p.id " +
+                                                        "JOIN pelicula p ON d.id_pelicula = p.id " +
                                                         "WHERE d.id_usuario = ? ORDER BY d.id DESC";
 
     public List<pelicula> listarTodas() throws SQLException {

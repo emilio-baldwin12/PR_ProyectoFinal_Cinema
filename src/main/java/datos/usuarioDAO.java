@@ -15,35 +15,36 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import modelo.usuario;
 import org.mindrot.jbcrypt.BCrypt;
-public class usuarioDAO{
+
+public class usuarioDAO {
+
     private static final String SQL_INSERT = "INSERT INTO usuario (nombre, apellido, correo, password, telefono, tipo_usuario) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String SQL_SELECT_BY_EMAIL = "SELECT * FROM usuario WHERE correo = ?";
 
-    public int registrar(usuario u) {
+    public int registrar(usuario u) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         int rows = 0;
+
         try {
             conn = conexion.getConnection();
             ps = conn.prepareStatement(SQL_INSERT);
-            String passwordHasheada = BCrypt.hashpw(u.getpassword(), BCrypt.gensalt());
 
             ps.setString(1, u.getnombre());
             ps.setString(2, u.getapellido());
             ps.setString(3, u.getcorreo());
-            ps.setString(4, passwordHasheada);
+            ps.setString(4, BCrypt.hashpw(u.getpassword(), BCrypt.gensalt()));
             ps.setString(5, u.gettelefono());
             ps.setString(6, u.gettipousuario());
 
             rows = ps.executeUpdate();
-        } catch (SQLException ex) {
-            ex.printStackTrace(System.out);
         } finally {
             conexion.close(ps);
             conexion.close(conn);
         }
         return rows;
     }
+
     public usuario validar(String correo, String pass) {
         Connection conn = null;
         PreparedStatement ps = null;
