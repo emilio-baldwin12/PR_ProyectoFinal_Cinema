@@ -1,0 +1,190 @@
+package red;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ServidorTCP {
+
+    private static final int PUERTO = 5000;
+    private static final int TIMEOUT_CLIENTE_MS = 300_000; // 5 min de inactividad
+    private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    private static ServidorTCP instancia;
+
+    private ServerSocket serverSocket;
+    private ExecutorService poolClientes;
+    private Thread hiloAceptador;
+    private volatile boolean ejecutando = false;
+
+    // Mapa seguro para hilos: idSala -> lista de escritores (clientes) en esa sala
+    private final Map<String, List<PrintWriter>> salasActivas = new ConcurrentHashMap<>();
+
+    private ServidorTCP() {
+    }
+
+    public static synchronized ServidorTCP getInstancia() {
+        if (instancia == null) {
+            instancia = new ServidorTCP();
+        }
+        return instancia;
+    }
+
+    public void iniciar() {
+        if (ejecutando) {
+            return;
+        }
+        ejecutando = true;
+        poolClientes = Executors.newCachedThreadPool();
+
+        hiloAceptador = new Thread(() -> {
+            try (ServerSocket ss = new ServerSocket(PUERTO)) {
+                this.serverSocket = ss;
+                System.out.println("[ServidorTCP] Escuchando en el puerto " + PUERTO);
+
+                while (ejecutando) {
+                    try {
+                        Socket cliente = ss.accept();
+                        poolClientes.execute(() -> manejarCliente(cliente));
+                    } catch (IOException e) {
+                        if (ejecutando) {
+                            System.err.println("[ServidorTCP] Error al aceptar cliente: " + e.getMessage());
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                System.err.println("[ServidorTCP] No se pudo iniciar en puerto " + PUERTO + ": " + e.getMessage());
+            }
+        }, "Hilo-Aceptador-TCP");
+
+        hiloAceptador.start();
+    }
+
+    private void manejarCliente(Socket socket) {
+        String salaActual = null;
+        String usuarioActual = "Anonimo";
+
+        try (Socket s = socket; BufferedReader entrada = new BufferedReader(
+                new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)); PrintWriter salida = new PrintWriter(
+                new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true)) {
+
+            s.setSoTimeout(TIMEOUT_CLIENTE_MS);
+            salida.println("OK|Conectado a ServidorTCP (Puerto " + PUERTO + "). Comandos: UNIRSE|sala|usuario, CHAT|sala|usuario|msg, LISTAR_SALAS, SALIR");
+
+            String linea;
+            while ((linea = entrada.readLine()) != null) {
+                String[] partes = linea.trim().split("\\|", 4);
+                String comando = partes[0].toUpperCase();
+
+                switch (comando) {
+    case "UNIRSE":
+        if (partes.length < 3) {
+            salida.println("ERROR|Formato invalido. Usa: UNIRSE|idSala|usuario");
+            continue;
+        }
+        if (salaActual != null) {
+            removerDeSala(salaActual, salida);
+        }
+        salaActual = partes[1].trim();
+        usuarioActual = partes[2].trim();
+        salasActivas.computeIfAbsent(salaActual, k -> new CopyOnWriteArrayList<>()).add(salida);
+
+        salida.println("OK|Te uniste a la sala " + salaActual);
+        difundirEnSala(salaActual, "[SISTEMA] " + usuarioActual + " se unio a la sala.");
+        break;
+
+    case "CHAT":
+        if (partes.length < 4) {
+            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|usuario|mensaje");
+            continue;
+        }
+        String idSala = partes[1].trim();
+        String usuario = partes[2].trim();
+        String texto = partes[3].trim();
+        String hora = LocalTime.now().format(HORA_FMT);
+
+        String msgFormateado = "MSG|" + idSala + "|[" + hora + "] " + usuario + ": " + texto;
+        difundirEnSala(idSala, msgFormateado);
+        System.out.println("[ServidorTCP] " + msgFormateado);
+        break;
+
+    case "LISTAR_SALAS":
+        if (salasActivas.isEmpty()) {
+            salida.println("SALAS|Ninguna sala activa en memoria");
+        } else {
+            StringBuilder sb = new StringBuilder("SALAS");
+            salasActivas.forEach((id, lista) ->
+                    sb.append("|").append(id).append("(").append(lista.size()).append(")"));
+            salida.println(sb.toString());
+        }
+        break;
+
+    case "SALIR":
+        salida.println("OK|Desconectado correctamente");
+        return;
+
+    default:
+        salida.println("ERROR|Comando desconocido: " + comando);
+        break;
+}
+            }
+        } catch (SocketTimeoutException e) {
+            System.out.println("TCP Cliente desconectado por inactividad: " + usuarioActual);
+        } catch (IOException e) {
+            System.out.println(" Conexion TCP cerrada con " + usuarioActual + ": " + e.getMessage());
+        } finally {
+            if (salaActual != null) {
+                difundirEnSala(salaActual, "SISTEMA " + usuarioActual + " salio de la sala.");
+            }
+        }
+    }
+
+    private void removerDeSala(String idSala, PrintWriter salida) {
+        List<PrintWriter> clientes = salasActivas.get(idSala);
+        if (clientes != null) {
+            clientes.remove(salida);
+            if (clientes.isEmpty()) {
+                salasActivas.remove(idSala);
+            }
+        }
+    }
+
+    private void difundirEnSala(String idSala, String mensaje) {
+        List<PrintWriter> clientes = salasActivas.get(idSala);
+        if (clientes != null) {
+            for (PrintWriter pw : clientes) {
+                pw.println(mensaje);
+            }
+        }
+    }
+
+    public void detener() {
+        ejecutando = false;
+        try {
+            if (serverSocket != null && !serverSocket.isClosed()) {
+                serverSocket.close();
+            }
+        } catch (IOException e) {
+            System.err.println("Error al cerrar ServerSocket: " + e.getMessage());
+        }
+        if (poolClientes != null) {
+            poolClientes.shutdownNow();
+        }
+        salasActivas.clear();
+        System.out.println("Servidor  Detenido.");
+    }
+}

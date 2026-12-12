@@ -1,6 +1,6 @@
 <%-- 
     Document   : sala
-    Created on : 8 dic 2026, 09:58:00 p.m.
+    Created on : 8 dic 2026, 09:58:00 p.m.
     Author     : luise
 --%>
 
@@ -623,7 +623,7 @@
                 </div>
                 <div class="estado-red">
                     <span class="punto-red" id="indicadorSocket"></span>
-                    <span id="textoEstadoSocket">Modo Local (Listo para Sockets)</span>
+                    <span id="textoEstadoSocket">Conectando Sockets...</span>
                 </div>
             </div>
 
@@ -655,8 +655,8 @@
                     <strong><%= salaActual.getcodigoInvitacion() %></strong> para invitar amigos.
                 </div>
 
-                <% if (historialChat!= null) {
-                    for (String[] msg:historialChat) {
+                <% if (historialChat != null) {
+                    for (String[] msg : historialChat) {
                         String autorGuardado = msg[0].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                         String textoGuardado = msg[1].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                 %>
@@ -685,6 +685,7 @@
         const USUARIO_NOMBRE = "<%= nombreUsuario.replace("\"", "\\\"") %>";
         const video = document.getElementById('reproductorVideo');
         let videoReproduciendo = false;
+        let sincronizandoRemoto = false;
 
         // Desplazar chat hasta el último mensaje guardado al cargar la sala
         const listaInicial = document.getElementById('listaMensajes');
@@ -736,18 +737,7 @@
             lista.scrollTop = lista.scrollHeight;
         }
 
-        // Eventos del reproductor
-        video.addEventListener('play', () => {
-            videoReproduciendo = true;
-        });
-
-        video.addEventListener('pause', () => {
-            videoReproduciendo = false;
-        });
-
-        // =========================================================================
-        // CONEXIÓN EN VIVO CON MULTICAST Y CHAT PERSISTENTE (WEBSOCKET BRIDGE)
-        // =========================================================================
+        // CONEXIÓN EN VIVO CON MULTICAST, CHAT PERSISTENTE Y UDP SYNC
         const protocoloWs = window.location.protocol === "https:" ? "wss://" : "ws://";
         const wsUrl = protocoloWs + window.location.host + "<%= request.getContextPath() %>/ws/sala/" + SALA_ID;
         const socketSala = new WebSocket(wsUrl);
@@ -756,7 +746,8 @@
             const punto = document.getElementById('indicadorSocket');
             const textoEstado = document.getElementById('textoEstadoSocket');
             if (punto) punto.style.backgroundColor = '#23a55a';
-            if (textoEstado) textoEstado.textContent = 'Multicast y Chat Activos (230.0.0.1)';
+            if (textoEstado) textoEstado.textContent = 'Multicast y UDP Activos (230.0.0.1)';
+            socketSala.send("UDP|PING|" + USUARIO_NOMBRE + "|" + SALA_ID);
         };
 
         socketSala.onmessage = function(event) {
@@ -769,6 +760,21 @@
                 const autor = datos[1];
                 const mensaje = datos.slice(2).join("|");
                 agregarMensajeChat(autor, mensaje, false);
+            } else if (datos[0] === "SYNC" && datos.length >= 3) {
+                const accion = datos[1];
+                const tiempoRemoto = parseFloat(datos[2]);
+                sincronizandoRemoto = true;
+
+                if (!isNaN(tiempoRemoto) && Math.abs(video.currentTime - tiempoRemoto) > 0.6) {
+                    video.currentTime = tiempoRemoto;
+                }
+                if (accion === "PLAY" && video.paused) {
+                    video.play().catch(() => {});
+                } else if (accion === "PAUSE" && !video.paused) {
+                    video.pause();
+                }
+
+                setTimeout(() => { sincronizandoRemoto = false; }, 250);
             }
         };
 
@@ -778,6 +784,35 @@
             if (punto) punto.style.backgroundColor = '#f0b232';
             if (textoEstado) textoEstado.textContent = 'Socket Desconectado';
         };
+
+        // Heartbeat UDP cada 10 segundos
+        setInterval(() => {
+            if (socketSala && socketSala.readyState === WebSocket.OPEN) {
+                socketSala.send("UDP|PING|" + USUARIO_NOMBRE + "|" + SALA_ID);
+            }
+        }, 10000);
+
+        // Eventos del reproductor conectados a ServidorUDP
+        video.addEventListener('play', () => {
+            videoReproduciendo = true;
+            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
+                socketSala.send("UDP|SYNC|" + SALA_ID + "|PLAY|" + video.currentTime.toFixed(2));
+            }
+        });
+
+        video.addEventListener('pause', () => {
+            videoReproduciendo = false;
+            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
+                socketSala.send("UDP|SYNC|" + SALA_ID + "|PAUSE|" + video.currentTime.toFixed(2));
+            }
+        });
+
+        video.addEventListener('seeked', () => {
+            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
+                const accion = video.paused ? "PAUSE" : "PLAY";
+                socketSala.send("UDP|SYNC|" + SALA_ID + "|" + accion + "|" + video.currentTime.toFixed(2));
+            }
+        });
 
         function enviarMensajeLocal(e) {
             e.preventDefault();
@@ -793,9 +828,7 @@
             input.value = '';
         }
 
-        // =========================================================================
         // MOTOR WEBGL NATIVO
-        // =========================================================================
         (function iniciarWebGL() {
             const canvas = document.getElementById('webgl-cinema');
             const gl = canvas.getContext('webgl');
