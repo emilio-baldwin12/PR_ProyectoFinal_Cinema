@@ -7,8 +7,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="modelo.usuario" %>
 <%@ page import="modelo.sala" %>
+<%@ page import="modelo.canal" %>
 <%@ page import="datos.salaDAO" %>
+<%@ page import="datos.canalDAO" %>
 <%@ page import="datos.mensajeDAO" %>
+<%@ page import="java.sql.SQLException" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.ArrayList" %>
 <%  
@@ -31,10 +34,23 @@
         response.sendRedirect("main.jsp");
         return;
     }
-    salaDAO sDao = new salaDAO();
-    List<sala> misSalas = sDao.listarPorUsuario(user.getid());
-    sala salaActual = null;
 
+    salaDAO sDao = new salaDAO();
+    List<sala> misSalas = new ArrayList<>();
+    try {
+        misSalas = sDao.listarPorUsuario(user.getid());
+    } catch (Exception e) {
+        String sqlState = (e instanceof SQLException) ? ((SQLException) e).getSQLState() : null;
+        System.err.println("[BD-ERROR] sala.jsp listarPorUsuario SQLState=" + sqlState + " | " + e.getMessage());
+        if (sqlState != null && sqlState.startsWith("08")) {
+            response.sendRedirect("main.jsp?error=bd_caida");
+        } else {
+            response.sendRedirect("main.jsp?error=error_bd");
+        }
+        return;
+    }
+
+    sala salaActual = null;
     if (misSalas != null) {
         for (sala s : misSalas) {
             if (s.getid() == idSalaActual) {
@@ -50,9 +66,24 @@
 
     String nombreUsuario = user.getnombre();
     boolean esOwner = (salaActual.getidCreador() == user.getid());
-    
-    mensajeDAO mDao = new mensajeDAO();
-    List<String[]> historialChat = mDao.listarPorSala(salaActual.getid());
+
+    List<canal> canalesSala = new ArrayList<>();
+    try {
+        canalDAO cDao = new canalDAO();
+        canalesSala = cDao.listarPorSala(salaActual.getid());
+    } catch (Exception e) {
+        String sqlState = (e instanceof SQLException) ? ((SQLException) e).getSQLState() : null;
+        System.err.println("[BD-ERROR] sala.jsp listarCanales SQLState=" + sqlState + " | " + e.getMessage());
+    }
+
+    List<String[]> historialChat = new ArrayList<>();
+    try {
+        mensajeDAO mDao = new mensajeDAO();
+        historialChat = mDao.listarPorSala(salaActual.getid());
+    } catch (Exception e) {
+        String sqlState = (e instanceof SQLException) ? ((SQLException) e).getSQLState() : null;
+        System.err.println("[BD-ERROR] sala.jsp listarMensajes SQLState=" + sqlState + " | " + e.getMessage());
+    }
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -519,28 +550,66 @@
         .form-chat button:hover {
             background-color: #4752c4;
         }
-        #player { width: 100%; height: 100%; }
+        #player {
+            width: 100%; 
+            height: 100%; }
         .escudo-invitado {
-        position: absolute; inset: 0; z-index: 6; background: transparent;
+            position: absolute; 
+            inset: 0; 
+            z-index: 6; 
+            background: transparent;
         }
         .overlay-inicio {
-        position: absolute; inset: 0; z-index: 10; background: rgba(0,0,0,0.82);
-        display: flex; flex-direction: column; justify-content: center;
-        align-items: center; gap: 12px; color: #fff;
+            position: absolute; 
+            inset: 0;
+            z-index: 10;
+            background: rgba(0,0,0,0.82);
+            display: flex; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 12px; 
+            color: #fff;
         }
         .barra-controles-yt {
-        position: relative; z-index: 5; width: 100%; max-width: 900px;
-        margin-top: 12px; background: #1e1f22; border: 1px solid #2b2d31;
-        padding: 10px 14px; border-radius: 8px;
-        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            position: relative;
+            z-index: 5; 
+            width: 100%;
+            max-width: 900px;
+            margin-top: 12px;
+            background: #1e1f22; 
+            border: 1px solid #2b2d31;
+            padding: 10px 14px;
+            border-radius: 8px;
+            display: flex;
+            flex-wrap: wrap; 
+            align-items: center;
+            gap: 8px;
         }
         .barra-controles-yt button {
-        padding: 6px 12px; border: none; border-radius: 4px;
-        background: #5865f2; color: #fff; font-weight: 600; cursor: pointer; font-size: 12px;
+            padding: 6px 12px; 
+            border: none; 
+            border-radius: 4px;
+            background: #5865f2; 
+            color: #fff; 
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 12px;
         }
-        .barra-controles-yt button.sec { background: #35373c; }
-        .barra-controles-yt input[type="range"] { flex: 1; min-width: 120px; cursor: pointer; }
-        .tiempo-yt { font-family: monospace; font-size: 12px; color: #b5bac1; min-width: 95px; }
+        .barra-controles-yt button.sec { 
+            background: #35373c; 
+        }
+        .barra-controles-yt input[type="range"] {
+            flex: 1; 
+            min-width: 120px; 
+            cursor: pointer; 
+        }
+        .tiempo-yt { 
+            font-family: monospace; 
+            font-size: 12px; 
+            color: #b5bac1;
+            min-width: 95px; 
+        }
     </style>
 </head>
 <body>

@@ -11,6 +11,7 @@
 <%@ page import="datos.peliculasDAO" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.ArrayList" %>
+<%@ page import="java.sql.SQLException" %>
 <%
     usuario user = (usuario) session.getAttribute("usuarioLogueado");
     boolean esInvitado = (user == null);
@@ -20,11 +21,15 @@
     List<sala> misSalas = new ArrayList<>();
     List<String[]> historialDescargas = new ArrayList<>();
     if (!esInvitado) {
-        salaDAO sDao = new salaDAO();
-        misSalas = sDao.listarPorUsuario(user.getid());
+        try {
+            salaDAO sDao = new salaDAO();
+            misSalas = sDao.listarPorUsuario(user.getid());
 
-        peliculasDAO pDao = new peliculasDAO();
-        historialDescargas = pDao.listarDescargasPorUsuario(user.getid());
+            peliculasDAO pDao = new peliculasDAO();
+            historialDescargas = pDao.listarDescargasPorUsuario(user.getid());
+        } catch (SQLException e) {
+            System.err.println("[BD-ERROR] main.jsp SQLState=" + e.getSQLState() + " | " + e.getMessage());
+        }
     }
 %>
 <!DOCTYPE html>

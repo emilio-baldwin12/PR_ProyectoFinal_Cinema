@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package datos;
+
 import config.conexion;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -11,20 +12,21 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import modelo.pelicula;
+
 /**
  *
  * @author luise
  */
 public class peliculasDAO {
 
-    private static final String SQL_SELECT_ALL="SELECT * FROM pelicula ORDER BY id DESC";
-    private static final String SQL_SELECT_ID="SELECT * FROM pelicula WHERE id = ?";
-    private static final String SQL_INSERT="INSERT INTO pelicula (titulo, descripcion, genero, duracion, url_video, url_descarga, tamano_gb) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private static final String SQL_SELECT_ALL = "SELECT * FROM pelicula ORDER BY id DESC";
+    private static final String SQL_SELECT_ID = "SELECT * FROM pelicula WHERE id = ?";
+    private static final String SQL_INSERT = "INSERT INTO pelicula (titulo, descripcion, genero, duracion_minutos, url_video, url_descarga, tamano_gb) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SQL_INSERT_DESCARGA = "INSERT INTO descarga (id_usuario, id_pelicula, estado) VALUES (?, ?, ?)";
-    private static final String SQL_HISTORIAL_DESCARGAS="SELECT d.id, p.titulo, p.genero, p.tamano_gb, d.estado " +
-                                                        "FROM descarga d " +
-                                                        "JOIN pelicula p ON d.id_pelicula = p.id " +
-                                                        "WHERE d.id_usuario = ? ORDER BY d.id DESC";
+    private static final String SQL_HISTORIAL_DESCARGAS = "SELECT d.id, p.titulo, p.genero, p.tamano_gb, d.estado " +
+                                                          "FROM descarga d " +
+                                                          "JOIN pelicula p ON d.id_pelicula = p.id " +
+                                                          "WHERE d.id_usuario = ? ORDER BY d.id DESC";
 
     public List<pelicula> listarTodas() throws SQLException {
         Connection conn = null;
@@ -116,29 +118,54 @@ public class peliculasDAO {
 
     public boolean registrarDescarga(int idUsuario, int idPelicula, String estado) throws SQLException {
         Connection conn = null;
-        PreparedStatement ps = null;
+        PreparedStatement psCheck = null;
+        PreparedStatement psInsert = null;
+        ResultSet rs = null;
         int rows = 0;
 
         try {
             conn = conexion.getConnection();
-            ps = conn.prepareStatement(SQL_INSERT_DESCARGA);
-            ps.setInt(1, idUsuario);
-            ps.setInt(2, idPelicula);
-            ps.setString(3, estado);
+            conn.setAutoCommit(false);
 
-            rows = ps.executeUpdate();
+            psCheck = conn.prepareStatement(SQL_SELECT_ID);
+            psCheck.setInt(1, idPelicula);
+            rs = psCheck.executeQuery();
+
+            if (!rs.next()) {
+                conn.rollback();
+                return false;
+            }
+
+            psInsert = conn.prepareStatement(SQL_INSERT_DESCARGA);
+            psInsert.setInt(1, idUsuario);
+            psInsert.setInt(2, idPelicula);
+            psInsert.setString(3, (estado != null && !estado.trim().isEmpty()) ? estado.trim() : "COMPLETADA");
+            rows = psInsert.executeUpdate();
+
+            conn.commit();
+        } catch (SQLException ex) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rbEx) {
+                    System.err.println("[BDR-TX] Error en rollback de descarga: " + rbEx.getMessage());
+                }
+            }
+            throw ex;
         } finally {
-            conexion.close(ps);
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {}
+            }
+            conexion.close(rs);
+            conexion.close(psInsert);
+            conexion.close(psCheck);
             conexion.close(conn);
         }
         return rows > 0;
     }
-
-    public boolean registrarDescarga(int idUsuario, int idPelicula) throws SQLException {
-        return registrarDescarga(idUsuario, idPelicula, "COMPLETADA");
-    }
-
-    public List<String[]> listarDescargasPorUsuario(int idUsuario) {
+    public List<String[]> listarDescargasPorUsuario(int idUsuario) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         ResultSet rs = null;
@@ -159,8 +186,6 @@ public class peliculasDAO {
                     rs.getString("estado")
                 });
             }
-        } catch (SQLException ex) {
-            System.err.println("[BD-ERROR] listarDescargasPorUsuario SQLState=" + ex.getSQLState() + " | " + ex.getMessage());
         } finally {
             conexion.close(rs);
             conexion.close(ps);

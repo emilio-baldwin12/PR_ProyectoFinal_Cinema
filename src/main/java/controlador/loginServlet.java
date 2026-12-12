@@ -70,18 +70,14 @@ public class loginServlet extends HttpServlet {
                 String tipoUsuario = (datos.length >= 5) ? datos[4] : "cliente";
 
                 usuario usuarioLogueado = new usuario(
-                    idUsuario,
-                    nombre,
-                    "",
-                    correo.trim(),
-                    "",
-                    "",
-                    tipoUsuario
+                    idUsuario, nombre, "", correo.trim(), "", "", tipoUsuario
                 );
-                // 3. Crear sesión HTTP y redirigir al dashboard
+
                 HttpSession session = request.getSession();
                 session.setAttribute("usuarioLogueado", usuarioLogueado);
                 response.sendRedirect("main.jsp");
+            } else if (respuestaSSL != null && respuestaSSL.startsWith("ERROR|BD_")) {
+                response.sendRedirect("login.jsp?error=bd_caida");
             } else {
                 response.sendRedirect("login.jsp?error=credenciales");
             }

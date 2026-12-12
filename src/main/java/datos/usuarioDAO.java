@@ -45,7 +45,7 @@ public class usuarioDAO {
         return rows;
     }
 
-    public usuario validar(String correo, String pass) {
+    public usuario validar(String correo, String pass) throws SQLException {
         Connection conn = null;
         PreparedStatement ps = null;
         ResultSet rs = null;
@@ -73,11 +73,9 @@ public class usuarioDAO {
                         );
                     }
                 } else {
-                    System.err.println("Advertencia: El usuario tiene una contraseña sin formato BCrypt válido.");
+                    System.err.println("[AUTH-WARN] Usuario sin hash BCrypt válido: " + correo);
                 }
             }
-        } catch (Exception e) {
-            e.printStackTrace(System.out);
         } finally {
             conexion.close(rs);
             conexion.close(ps);

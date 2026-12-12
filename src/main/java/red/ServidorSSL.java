@@ -73,11 +73,11 @@ public class ServidorSSL {
         if (is != null) {
             return is;
         }
-        File f = new File("config" + File.separator+NAME_KEYSTORE);
+        File f = new File("config" + File.separator + NAME_KEYSTORE);
         if (f.exists() && f.isFile()) {
             return new FileInputStream(f);
         }
-        throw new FileNotFoundException("No se encontró "+NAME_KEYSTORE);
+        throw new FileNotFoundException("No se encontró " + NAME_KEYSTORE);
     }
 
     private String[] filtrarCipherSuitesSoportadas(SSLServerSocket socket) {
@@ -120,7 +120,7 @@ public class ServidorSSL {
             hiloAceptador.setDaemon(true);
             hiloAceptador.start();
 
-            System.out.println("[SSL-SERVER] Escuchando en puerto "+PUERTO_SSL+" | CipherSuites activas: "+Arrays.toString(serverSocket.getEnabledCipherSuites()));
+            System.out.println("[SSL-SERVER] Escuchando en puerto " + PUERTO_SSL + " | CipherSuites activas: " + Arrays.toString(serverSocket.getEnabledCipherSuites()));
 
         } catch (FileNotFoundException e) {
             System.err.println("[SSL-CONFIG] " + e.getMessage());
@@ -172,37 +172,56 @@ public class ServidorSSL {
                     if (partes.length != 3) {
                         throw new IllegalArgumentException("Formato esperado: AUTH|correo|password");
                     }
-                    usuarioDAO uDao = new usuarioDAO();
-                    usuario u = uDao.validar(partes[1].trim(), partes[2].trim());
-                    if (u != null) {
-                        salida.println("OK|AUTH_EXITOSA|" + u.getid() + "|" + u.getnombre() + "|" + u.gettipousuario());
-                    } else {
-                        salida.println("ERROR|CREDENCIALES_INVALIDAS");
+                    try {
+                        usuarioDAO uDao = new usuarioDAO();
+                        usuario u = uDao.validar(partes[1].trim(), partes[2].trim());
+                        if (u != null) {
+                            salida.println("OK|AUTH_EXITOSA|" + u.getid() + "|" + u.getnombre() + "|" + u.gettipousuario());
+                        } else {
+                            salida.println("ERROR|CREDENCIALES_INVALIDAS");
+                        }
+                    } catch (SQLException e) {
+                        String sqlState = e.getSQLState();
+                        System.err.println("[SSL-BD] Error en AUTH SQLState=" + sqlState + " | " + e.getMessage());
+                        if (sqlState != null && sqlState.startsWith("08")) {
+                            salida.println("ERROR|BD_CAIDA");
+                        } else {
+                            salida.println("ERROR|BD_ERROR");
+                        }
                     }
                     break;
 
                 case "CONTROL":
-                    // Formato seguro: CONTROL|correo|password|idSala|ACCION
                     if (partes.length < 5) {
                         throw new IllegalArgumentException("Formato esperado: CONTROL|correo|password|idSala|ACCION");
                     }
-                    usuarioDAO daoCtrl = new usuarioDAO();
-                    usuario solicitante = daoCtrl.validar(partes[1].trim(), partes[2].trim());
-                    if (solicitante == null) {
-                        salida.println("ERROR|NO_AUTENTICADO");
-                        break;
-                    }
-                    int idSala = Integer.parseInt(partes[3].trim());
-                    String accion = partes[4].trim().toUpperCase();
+                    try {
+                        usuarioDAO daoCtrl = new usuarioDAO();
+                        usuario solicitante = daoCtrl.validar(partes[1].trim(), partes[2].trim());
+                        if (solicitante == null) {
+                            salida.println("ERROR|NO_AUTENTICADO");
+                            break;
+                        }
+                        int idSala = Integer.parseInt(partes[3].trim());
+                        String accion = partes[4].trim().toUpperCase();
 
-                    if (!esOwnerDeSala(solicitante.getid(), idSala)) {
-                        System.err.println("[SSL-AUTHZ] Usuario " + solicitante.getcorreo()+" sin permisos en sala "+idSala);
-                        salida.println("ERROR|NO_AUTORIZADO_SOLO_OWNER");
-                        break;
-                    }
+                        if (!esOwnerDeSala(solicitante.getid(), idSala)) {
+                            System.err.println("[SSL-AUTHZ] Usuario " + solicitante.getcorreo() + " sin permisos en sala " + idSala);
+                            salida.println("ERROR|NO_AUTORIZADO_SOLO_OWNER");
+                            break;
+                        }
 
-                    System.out.println("[SSL-CONTROL] Autorizado ("+solicitante.getnombre()+ "): "+accion+" en sala "+idSala);
-                    salida.println("OK|CONTROL|" + accion + "|" + idSala);
+                        System.out.println("[SSL-CONTROL] Autorizado (" + solicitante.getnombre() + "): " + accion + " en sala " + idSala);
+                        salida.println("OK|CONTROL|" + accion + "|" + idSala);
+                    } catch (SQLException e) {
+                        String sqlState = e.getSQLState();
+                        System.err.println("[SSL-BD] Error en CONTROL SQLState=" + sqlState + " | " + e.getMessage());
+                        if (sqlState != null && sqlState.startsWith("08")) {
+                            salida.println("ERROR|BD_CAIDA");
+                        } else {
+                            salida.println("ERROR|BD_ERROR");
+                        }
+                    }
                     break;
 
                 default:
@@ -246,7 +265,7 @@ public class ServidorSSL {
                 serverSocket.close();
                 System.out.println("[SSL-SERVER] Puerto seguro " + PUERTO_SSL + " cerrado correctamente.");
             }
-        }catch(IOException ioe) {
+        } catch (IOException ioe) {
             System.err.println("[SSL-RED] Error al cerrar ServidorSSL: " + ioe.getMessage());
         }
         if (poolHilos != null && !poolHilos.isShutdown()) {

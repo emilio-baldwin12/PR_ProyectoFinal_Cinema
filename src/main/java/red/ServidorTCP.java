@@ -95,75 +95,91 @@ public class ServidorTCP {
 
                 switch (comando) {
                     case "AUTH": //luise:comando de autenticar identidad contra la BD
-                        if (partes.length < 3){
-                            salida.println("ERROR|Formato invalido. Usa: AUTH|correo|password"); 
-                            continue; 
+                        if (partes.length < 3) {
+                            salida.println("ERROR|Formato invalido. Usa: AUTH|correo|password");
+                            continue;
                         }
-                        usuarioDAO uDao = new usuarioDAO(); 
-                        usuario user = uDao.validar(partes[1].trim(), partes[2].trim()); //luise:verificar credenciales con BCrypt 
-                        if (user != null) { 
-                            usuarioAutenticado = user; 
-                            usuarioActual = user.getnombre(); 
-                            salida.println("OK|AUTENTICADO|" + usuarioActual); 
-                        } else { 
-                            salida.println("ERROR|CREDENCIALES_INVALIDAS"); 
+                        try {
+                            usuarioDAO uDao = new usuarioDAO();
+                            usuario user = uDao.validar(partes[1].trim(), partes[2].trim()); //luise:verificar credenciales con BCrypt
+                            if (user != null) {
+                                usuarioAutenticado = user;
+                                usuarioActual = user.getnombre();
+                                salida.println("OK|AUTENTICADO|" + usuarioActual);
+                            } else {
+                                salida.println("ERROR|CREDENCIALES_INVALIDAS");
+                            }
+                        } catch (java.sql.SQLException e) {
+                            System.err.println("[TCP-BD] Error autenticando SQLState=" + e.getSQLState() + " | " + e.getMessage());
+                            salida.println("ERROR|BD_NO_DISPONIBLE");
                         }
-                        break; 
-    case "UNIRSE":
-        if (usuarioAutenticado == null) { //luise:bloquear union a sala sin autenticacion previa
-            salida.println("ERROR|Debes autenticarte primero con: AUTH|correo|password");
-            continue;
-        }
-        if (partes.length < 2){
-            salida.println("ERROR|Formato invalido. Usa: UNIRSE|idSala"); 
-            continue;
-        }
-        if (salaActual != null) {
-            removerDeSala(salaActual, salida);
-        }
-        salaActual = partes[1].trim();
-        usuarioActual = usuarioAutenticado.getnombre(); //luise:usar siempre el nombre autenticado y evitar suplantacion
-        salasActivas.computeIfAbsent(salaActual, k -> new CopyOnWriteArrayList<>()).add(salida);
+                        break;
 
-        salida.println("OK|Te uniste a la sala " + salaActual);
-        difundirEnSala(salaActual, "[SISTEMA] " + usuarioActual + " se unio a la sala.");
-        break;
+                    case "UNIRSE":
+                        if (usuarioAutenticado == null) { //luise:bloquear union a sala sin autenticacion previa
+                            salida.println("ERROR|Debes autenticarte primero con: AUTH|correo|password");
+                            continue;
+                        }
+                        if (partes.length < 2) {
+                            salida.println("ERROR|Formato invalido. Usa: UNIRSE|idSala");
+                            continue;
+                        }
+                        if (salaActual != null) {
+                            removerDeSala(salaActual, salida);
+                        }
+                        salaActual = partes[1].trim();
+                        usuarioActual = usuarioAutenticado.getnombre(); //luise:usar siempre el nombre autenticado y evitar suplantacion
+                        salasActivas.computeIfAbsent(salaActual, k -> new CopyOnWriteArrayList<>()).add(salida);
 
-    case "CHAT":
-        if (partes.length < 4) {
-            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|usuario|mensaje");
-            continue;
-        }
-        String idSala = partes[1].trim();
-        String usuario = partes[2].trim();
-        String texto = partes[3].trim();
-        String hora = LocalTime.now().format(HORA_FMT);
+                        salida.println("OK|Te uniste a la sala " + salaActual);
+                        difundirEnSala(salaActual, "[SISTEMA] " + usuarioActual + " se unio a la sala.");
+                        break;
 
-        String msgFormateado = "MSG|" + idSala + "|[" + hora + "] " + usuario + ": " + texto;
-        difundirEnSala(idSala, msgFormateado);
-        WebSocketBridge.enviarMensajeDesdeTCP(idSala, usuario, texto);
-        System.out.println("ServidorTCP " + msgFormateado);
-        break;
+                    case "CHAT":
+                        if (partes.length < 4) {
+                            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|usuario|mensaje");
+                            continue;
+                        }
+                        String idSala = partes[1].trim();
+                        String usuario = partes[2].trim();
+                        String texto = partes[3].trim();
+                        String hora = LocalTime.now().format(HORA_FMT);
 
-    case "LISTAR_SALAS":
-        if (salasActivas.isEmpty()) {
-            salida.println("SALAS|Ninguna sala activa en memoria");
-        } else {
-            StringBuilder sb = new StringBuilder("SALAS");
-            salasActivas.forEach((id, lista) ->
-                    sb.append("|").append(id).append("(").append(lista.size()).append(")"));
-            salida.println(sb.toString());
-        }
-        break;
+                        String msgFormateado = "MSG|" + idSala + "|[" + hora + "] " + usuario + ": " + texto;
+                        difundirEnSala(idSala, msgFormateado);
+                        WebSocketBridge.enviarMensajeDesdeTCP(idSala, usuario, texto);
+                        System.out.println("ServidorTCP " + msgFormateado);
+                        break;
 
-    case "SALIR":
-        salida.println("OK|Desconectado correctamente");
-        return;
+                    case "LISTAR_SALAS":
+                        java.util.Map<String, Integer> salasWeb = WebSocketBridge.obtenerConteoSalasWeb();
+                        if (salasActivas.isEmpty() && salasWeb.isEmpty()) {
+                            salida.println("SALAS|Ninguna sala activa en memoria");
+                        } else {
+                            StringBuilder sb = new StringBuilder("SALAS");
+                            java.util.Set<String> todasLasSalas = new java.util.LinkedHashSet<>();
+                            todasLasSalas.addAll(salasWeb.keySet());
+                            todasLasSalas.addAll(salasActivas.keySet());
 
-    default:
-        salida.println("ERROR|Comando desconocido: " + comando);
-        break;
-}
+                            for (String id : todasLasSalas) {
+                                int webCount = salasWeb.getOrDefault(id, 0);
+                                int tcpCount = salasActivas.containsKey(id) ? salasActivas.get(id).size() : 0;
+                                sb.append("|Sala_").append(id)
+                                  .append("(Web:").append(webCount)
+                                  .append(",TCP:").append(tcpCount).append(")");
+                            }
+                            salida.println(sb.toString());
+                        }
+                        break;
+
+                    case "SALIR":
+                        salida.println("OK|Desconectado correctamente");
+                        return;
+
+                    default:
+                        salida.println("ERROR|Comando desconocido: " + comando);
+                        break;
+                }
             }
         } catch (SocketTimeoutException e) {
             System.out.println("TCP Cliente desconectado por inactividad: " + usuarioActual);
