@@ -1,9 +1,8 @@
-
 package red;
 
 /**
  *
- * @author lalol
+- @author lalol
  */
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -42,44 +41,42 @@ public class ServidorUDP {
         if (ejecutando) return;
         ejecutando = true;
 
-        hiloEscucha = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                byte[] buffer = new byte[TAMANO_BUFFER];
-                try (DatagramSocket ds = new DatagramSocket(PUERTO)) {
-                    socket = ds;
-                    socket.setSoTimeout(TIMEOUT_MS);
-                    System.out.println("[ServidorUDP] Escuchando en el puerto " + PUERTO);
+        hiloEscucha = new Thread(() ->{//luise
+            byte[] buffer = new byte[TAMANO_BUFFER];
+            try (DatagramSocket ds = new DatagramSocket(PUERTO)) {
+                socket = ds;
+                socket.setSoTimeout(TIMEOUT_MS);
+                System.out.println("[ServidorUDP] Escuchando en el puerto " + PUERTO);
 
-                    DatagramPacket paquete = new DatagramPacket(buffer, buffer.length);
+                DatagramPacket paquete = new DatagramPacket(buffer, buffer.length);
 
-                    while (ejecutando) {
-                        try {
-                            // Obligatorio: restablecer el tamaño del buffer antes de cada recepción
-                            paquete.setLength(buffer.length);
-                            socket.receive(paquete);
+                while (ejecutando) {
+                    try {
+                        // Obligatorio: restablecer el tamaño del buffer antes de cada recepción
+                        paquete.setLength(buffer.length);
+                        socket.receive(paquete);
 
-                            String mensaje = new String(
-                                    paquete.getData(), 0, paquete.getLength(), StandardCharsets.UTF_8
-                            ).trim();
+                        String mensaje = new String(
+                                paquete.getData(), 0, paquete.getLength(), StandardCharsets.UTF_8
+                        ).trim();
 
-                            procesarDatagrama(mensaje, paquete.getAddress(), paquete.getPort());
+                        procesarDatagrama(mensaje, paquete.getAddress(), paquete.getPort());
 
-                        } catch (SocketTimeoutException e) {
-                            // Permite revisar periódicamente la bandera 'ejecutando' y limpiar inactivos
-                            limpiarInactivos(30_000); // Elimina usuarios sin PING en 30s
-                        } catch (IOException e) {
-                            if (ejecutando) {
-                                System.err.println("[ServidorUDP] Error al recibir paquete: " + e.getMessage());
-                            }
+                    } catch (SocketTimeoutException e) {
+                        // Permite revisar periódicamente la bandera 'ejecutando' y limpiar inactivos
+                        limpiarInactivos(30_000); // Elimina usuarios sin PING en 30s
+                    } catch (IOException e) {
+                        if (ejecutando) {
+                            System.err.println("[ServidorUDP] Error al recibir paquete: " + e.getMessage());
                         }
                     }
-                } catch (IOException e) {
-                    System.err.println("[ServidorUDP] No se pudo iniciar en puerto " + PUERTO + ": " + e.getMessage());
                 }
+            } catch (IOException e) {
+                System.err.println("[ServidorUDP] No se pudo iniciar en puerto " + PUERTO + ": " + e.getMessage());
             }
         }, "Hilo-Servidor-UDP");
-
+        
+        hiloEscucha.setDaemon(true);//luise
         hiloEscucha.start();
     }
 
@@ -98,7 +95,22 @@ public class ServidorUDP {
                     respuesta = "ACK|PONG|" + usuariosActivos.size();
                 }
                 break;
-
+                
+            case "SYNC"://luise
+                if (partes.length < 4) {
+                    respuesta = "ERROR|Formato invalido. Usa: SYNC|idSala|ACCION|TIEMPO";
+                } else {
+                    try {
+                        Integer.parseInt(partes[1].trim());
+                        double tiempo = Double.parseDouble(partes[3].trim());
+                        String accion = partes[2].trim().toUpperCase();
+                        System.out.println("[ServidorUDP] SYNC Sala " + partes[1] + " -> " + accion + " @ " + tiempo + "s");
+                        respuesta = "ACK|SYNC|" + partes[1].trim() + "|" + accion + "|" + tiempo;
+                    } catch (NumberFormatException e) {
+                        respuesta = "ERROR|Protocolo SYNC: idSala o tiempo no numerico";
+                    }
+                }
+                break;    
             case "REACCION":
                 if (partes.length < 4) {
                     respuesta = "ERROR|Formato invalido. Usa: REACCION|idSala|usuario|emoji";
@@ -139,14 +151,13 @@ public class ServidorUDP {
         long ahora = System.currentTimeMillis();
         usuariosActivos.entrySet().removeIf(entry -> (ahora - entry.getValue()) > maxInactividadMs);
     }
-
+ 
     public String obtenerResumenActivos() {
         if (usuariosActivos.isEmpty()) {
             return "Ningun usuario activo por UDP";
         }
         return String.join(",", usuariosActivos.keySet());
     }
-
     public void detener() {
         ejecutando = false;
         if (socket != null && !socket.isClosed()) {

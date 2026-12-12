@@ -20,6 +20,7 @@ import javax.websocket.OnOpen;
 import javax.websocket.Session;
 import javax.websocket.server.PathParam;
 import javax.websocket.server.ServerEndpoint;
+import java.nio.charset.StandardCharsets;
 @ServerEndpoint("/ws/sala/{idSala}")
 public class WebSocketBridge {
     private static final Map<String, Set<Session>> sesionesPorSala=new ConcurrentHashMap<>();
@@ -33,6 +34,30 @@ public class WebSocketBridge {
         if (mensaje.startsWith("AVISO|")){//Avisos globales
             String texto = mensaje.substring(6);
             GestorMulticast.enviarAviso(idSala, "ANUNCIO", texto);
+            return;
+        }
+        if (mensaje.startsWith("UDP|")) {
+            String cargaUdp = mensaje.substring(4);
+            String ack = enviarDatagramaUDP(cargaUdp);
+
+            if (ack != null && ack.startsWith("ACK|SYNC|")) {
+                // Formato ACK: ACK|SYNC|idSala|ACCION|tiempo
+                String[] partes = ack.split("\\|", 5);
+                if (partes.length == 5) {
+                    Set<Session> grupo = sesionesPorSala.get(partes[2]);
+                    if (grupo != null) {
+                        String tramaClientes = "SYNC|" + partes[3] + "|" + partes[4];
+                        for (Session s : grupo) {
+                            // No reenviar al mismo navegador que originó el play/pause
+                            if (s.isOpen() && !s.getId().equals(session.getId())) {
+                                try {
+                                    s.getBasicRemote().sendText(tramaClientes);
+                                } catch (IOException ignored) {}
+                            }
+                        }
+                    }
+                }
+            }
             return;
         }
         if (mensaje.startsWith("CHAT|")) {
@@ -108,5 +133,34 @@ public class WebSocketBridge {
                 }
             }
         }
+    }
+    
+    private String enviarDatagramaUDP(String trama) {
+        byte[] datos = trama.getBytes(StandardCharsets.UTF_8);
+        byte[] bufferResp = new byte[1024];
+
+        try (java.net.DatagramSocket clienteUdp = new java.net.DatagramSocket()) {
+            clienteUdp.setSoTimeout(1000);
+            java.net.InetAddress destino = java.net.InetAddress.getByName("127.0.0.1");
+
+            // Hasta 2 intentos para tolerancia ante pérdida de datagramas
+            for (int intento = 1; intento <= 2; intento++) {
+                try {
+                    java.net.DatagramPacket envio = new java.net.DatagramPacket(datos, datos.length, destino, 5001);
+                    clienteUdp.send(envio);
+
+                    java.net.DatagramPacket recibo = new java.net.DatagramPacket(bufferResp, bufferResp.length);
+                    recibo.setLength(bufferResp.length);
+                    clienteUdp.receive(recibo);
+
+                    return new String(recibo.getData(), 0, recibo.getLength(), StandardCharsets.UTF_8).trim();
+                } catch (java.net.SocketTimeoutException ste) {
+                    System.err.println("[UDP-BRIDGE] Timeout en intento " + intento + " para: " + trama);
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("[UDP-BRIDGE] Error de E/S UDP: " + e.getMessage());
+        }
+        return null;
     }
 }

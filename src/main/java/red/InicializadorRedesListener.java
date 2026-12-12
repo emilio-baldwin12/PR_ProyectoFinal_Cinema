@@ -20,12 +20,19 @@ public class InicializadorRedesListener implements ServletContextListener {
     public void contextInitialized(ServletContextEvent sce) {
         System.out.println("*************INICIANDO SERVICIOS DE RED DE CINEMA*************");
         GestorMulticast.getInstancia().iniciar();
+<<<<<<< HEAD
         ServidorSSL.getInstancia().iniciar();
         ServidorTCP.getInstancia().iniciar();// lo agrego sonrisas es la inicializacion del tcp perdon bawin
         ServidorUDP.getInstancia().iniciar();// same
         ServidorSSL ssl = ServidorSSL.getInstancia();
         ssl.setRutaBaseWeb(sce.getServletContext().getRealPath("/"));
         ssl.iniciar();
+=======
+
+        ServidorTCP.getInstancia().iniciar();// lo agrego sonrisas es la inicializacion del tcp perdon bawin
+        ServidorUDP.getInstancia().iniciar();// same
+        ServidorSSL.getInstancia().iniciar();
+>>>>>>> 6d5426150c6ee6153bb0ae94e5e04deef4a7cac1
     }
 
     @Override
