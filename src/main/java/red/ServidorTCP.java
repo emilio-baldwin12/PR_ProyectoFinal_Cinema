@@ -123,7 +123,6 @@ public class ServidorTCP {
         }
         salaActual = partes[1].trim();
         usuarioActual = usuarioAutenticado.getnombre(); //luise:usar siempre el nombre autenticado y evitar suplantacion
-        usuarioActual = partes[2].trim();
         salasActivas.computeIfAbsent(salaActual, k -> new CopyOnWriteArrayList<>()).add(salida);
 
         salida.println("OK|Te uniste a la sala " + salaActual);
