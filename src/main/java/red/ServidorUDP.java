@@ -25,7 +25,6 @@ public class ServidorUDP {
     private Thread hiloEscucha;
     private volatile boolean ejecutando = false;
 
-    // Mapa seguro para hilos: "usuario@idSala" -> último timestamp (ms) de heartbeat
     private final Map<String, Long> usuariosActivos = new ConcurrentHashMap<>();
 
     private ServidorUDP() {}
@@ -52,7 +51,7 @@ public class ServidorUDP {
 
                 while (ejecutando) {
                     try {
-                        // Obligatorio: restablecer el tamaño del buffer antes de cada recepción
+                
                         paquete.setLength(buffer.length);
                         socket.receive(paquete);
 
@@ -61,9 +60,9 @@ public class ServidorUDP {
                         ).trim();
 
                         procesarDatagrama(mensaje, paquete.getAddress(), paquete.getPort());
+                        limpiarInactivos(30_000);
 
                     } catch (SocketTimeoutException e) {
-                        // Permite revisar periódicamente la bandera 'ejecutando' y limpiar inactivos
                         limpiarInactivos(30_000); // Elimina usuarios sin PING en 30s
                     } catch (IOException e) {
                         if (ejecutando) {
@@ -153,11 +152,12 @@ public class ServidorUDP {
     }
  
     public String obtenerResumenActivos() {
-        if (usuariosActivos.isEmpty()) {
-            return "Ningun usuario activo por UDP";
-        }
-        return String.join(",", usuariosActivos.keySet());
+    limpiarInactivos(30_000);
+    if (usuariosActivos.isEmpty()) {
+        return "Ningun usuario activo por UDP";
     }
+    return String.join(",", usuariosActivos.keySet());
+}
     public void detener() {
         ejecutando = false;
         if (socket != null && !socket.isClosed()) {

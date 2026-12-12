@@ -129,20 +129,25 @@ public class ServidorTCP {
         difundirEnSala(salaActual, "[SISTEMA] " + usuarioActual + " se unio a la sala.");
         break;
 
-    case "CHAT":
-        if (partes.length < 4) {
-            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|usuario|mensaje");
+   case "CHAT":
+        if (usuarioAutenticado == null) {
+            salida.println("ERROR|Debes autenticarte primero con: AUTH|correo|password");
+            continue;
+        }
+        if (partes.length < 3) {
+            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|mensaje");
             continue;
         }
         String idSala = partes[1].trim();
-        String usuario = partes[2].trim();
-        String texto = partes[3].trim();
+        // Ignora el nombre que mande el cliente y usa siempre el autenticado
+        String usuario = usuarioAutenticado.getnombre();
+        String texto = (partes.length >= 4) ? partes[3].trim() : partes[2].trim();
         String hora = LocalTime.now().format(HORA_FMT);
 
         String msgFormateado = "MSG|" + idSala + "|[" + hora + "] " + usuario + ": " + texto;
         difundirEnSala(idSala, msgFormateado);
         WebSocketBridge.enviarMensajeDesdeTCP(idSala, usuario, texto);
-        System.out.println("ServidorTCP " + msgFormateado);
+        System.out.println("[ServidorTCP] " + msgFormateado);
         break;
 
     case "LISTAR_SALAS":

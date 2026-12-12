@@ -67,7 +67,6 @@ public class ClienteMonitorConsola {
             //luise:Configuracion de interfaz de red y union (joinGroup) al grupo Multicast
             iniciarReceptorMulticast();
 
-            // Hilo independiente para recibir mensajes TCP sin bloquear el menú
             Thread hiloEscuchaTcp = new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -250,10 +249,10 @@ public class ClienteMonitorConsola {
             try {
                 if (grupoSocketMulticast != null) {
                     socketMulticast.leaveGroup(grupoSocketMulticast, interfazMulticast);
-                    System.out.println("[MULTICAST] Salida ordenada (leaveGroup) completada.");
+                    System.out.println(" Salida ordenada completada.");
                 }
             } catch (IOException e) {
-                System.err.println("[MULTICAST] Error en leaveGroup: " + e.getMessage());
+                System.err.println(" Error en leaveGroup: " + e.getMessage());
             } finally {
                 socketMulticast.close();
             }
@@ -261,25 +260,30 @@ public class ClienteMonitorConsola {
     }
 
     private static void enviarYRecibirUdp(DatagramSocket socketUdp, InetAddress servidor, String mensaje) {
-        try {
-            byte[] datosEnvio = mensaje.getBytes(StandardCharsets.UTF_8);
-            DatagramPacket paqueteEnvio = new DatagramPacket(datosEnvio, datosEnvio.length, servidor, PUERTO_UDP);
-            socketUdp.send(paqueteEnvio);
+        int maxReintentos = 3;
+        byte[] datosEnvio = mensaje.getBytes(StandardCharsets.UTF_8);
+        for (int intento = 1; intento <= maxReintentos; intento++) {
+            try {
+                DatagramPacket paqueteEnvio = new DatagramPacket(datosEnvio, datosEnvio.length, servidor, PUERTO_UDP);
+                socketUdp.send(paqueteEnvio);
+                byte[] bufferRespuesta = new byte[1024];
+                DatagramPacket paqueteRespuesta = new DatagramPacket(bufferRespuesta, bufferRespuesta.length);
+                socketUdp.receive(paqueteRespuesta);
+                String respuesta = new String(
+                        paqueteRespuesta.getData(), 0, paqueteRespuesta.getLength(), StandardCharsets.UTF_8
+                ).trim();
+                System.out.println("Respuesta:" + respuesta);
+                return;
 
-            byte[] bufferRespuesta = new byte[1024];
-            DatagramPacket paqueteRespuesta = new DatagramPacket(bufferRespuesta, bufferRespuesta.length);
-            socketUdp.receive(paqueteRespuesta);
-
-            String respuesta = new String(
-                    paqueteRespuesta.getData(), 0, paqueteRespuesta.getLength(), StandardCharsets.UTF_8
-            ).trim();
-            System.out.println("[UDP Respuesta] " + respuesta);
-
-        } catch (SocketTimeoutException e) {
-            System.err.println("[UDP Timeout] El servidor no respondio en " + TIMEOUT_UDP_MS
-                    + " ms (paquete perdido o servidor UDP apagado).");
-        } catch (IOException e) {
-            System.err.println("[UDP Error] " + e.getMessage());
+            } catch (SocketTimeoutException e) {
+                System.err.println(" Intento " + intento + " de " + maxReintentos + " sin respuesta...");
+                if (intento == maxReintentos) {
+                    System.err.println(" No se recibio respuesta tras " + maxReintentos + " intentos.");
+                }
+            } catch (IOException e) {
+                System.err.println("Error " + e.getMessage());
+                return;
+            }
         }
     }
 
