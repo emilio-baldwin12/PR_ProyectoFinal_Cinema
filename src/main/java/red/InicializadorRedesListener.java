@@ -23,9 +23,7 @@ public class InicializadorRedesListener implements ServletContextListener {
 
         ServidorTCP.getInstancia().iniciar();// lo agrego sonrisas es la inicializacion del tcp perdon bawin
         ServidorUDP.getInstancia().iniciar();// same
-        ServidorSSL ssl = ServidorSSL.getInstancia();
-        ssl.setRutaBaseWeb(sce.getServletContext().getRealPath("/"));
-        ssl.iniciar();
+        ServidorSSL.getInstancia().iniciar();
     }
 
     @Override

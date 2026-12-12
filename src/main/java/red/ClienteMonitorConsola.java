@@ -147,16 +147,13 @@ public class ClienteMonitorConsola {
                         }
                         break;
 
-                    case "0":
-                        activo = false;
-                        salidaTcp.println("SALIR");
-                        cerrarMulticastOrdenado();
-                        System.out.println("Cerrando Cliente Monitor...");
-                        break;
-
-                    default:
-                        System.out.println("Opcion no valida. Escribe 7 para ver el menu.");
-                        break;
+                    case "0": //luise:opcion para autenticar el cliente TCP con usuario real de PostgreSQL
+                        System.out.print("Correo registrado: "); 
+                        String correoAuth = scanner.nextLine().trim(); 
+                        System.out.print("Password: "); 
+                        String passAuth = scanner.nextLine().trim(); 
+                        salidaTcp.println("AUTH|" + correoAuth + "|" + passAuth);
+                        break; 
                 }
             }
 
@@ -295,7 +292,7 @@ public class ClienteMonitorConsola {
         System.out.println("5. [UDP] Enviar Reaccion rapida");
         System.out.println("6. [UDP] Consultar usuarios activos por UDP");
         System.out.println("7. Mostrar menu");
-        System.out.println("8. [MULTICAST] Enviar aviso grupal (230.0.0.1)");
-        System.out.println("0. Salir");
+        System.out.println("8. [MULTICAST] Enviar aviso grupal");
+        System.out.println("0. [TCP] Autenticarse (AUTH|correo|password)");
     }
 }

@@ -1,5 +1,6 @@
 package red;
-
+import datos.usuarioDAO; 
+import modelo.usuario;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -20,7 +21,7 @@ import java.util.concurrent.Executors;
 
 public class ServidorTCP {
 
-    private static final int PUERTO = 5000;
+    private static final int PUERTO = ConfiguracionRed.getInt("red.puerto.tcp", 5000); //luise: el puerto TCP desde red.properties
     private static final int TIMEOUT_CLIENTE_MS = 300_000; // 5 min de inactividad
     private static final DateTimeFormatter HORA_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -77,11 +78,13 @@ public class ServidorTCP {
     private void manejarCliente(Socket socket) {
         String salaActual = null;
         String usuarioActual = "Anonimo";
+        usuario usuarioAutenticado = null; //luise:guardar sesion del usuario validado en este socket
+        PrintWriter salidaRef = null;
 
         try (Socket s = socket; BufferedReader entrada = new BufferedReader(
                 new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)); PrintWriter salida = new PrintWriter(
                 new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true)) {
-
+            salidaRef = salida;
             s.setSoTimeout(TIMEOUT_CLIENTE_MS);
             salida.println("OK|Conectado a ServidorTCP (Puerto " + PUERTO + "). Comandos: UNIRSE|sala|usuario, CHAT|sala|usuario|msg, LISTAR_SALAS, SALIR");
 
@@ -91,15 +94,35 @@ public class ServidorTCP {
                 String comando = partes[0].toUpperCase();
 
                 switch (comando) {
+                    case "AUTH": //luise:comando de autenticar identidad contra la BD
+                        if (partes.length < 3){
+                            salida.println("ERROR|Formato invalido. Usa: AUTH|correo|password"); 
+                            continue; 
+                        }
+                        usuarioDAO uDao = new usuarioDAO(); 
+                        usuario user = uDao.validar(partes[1].trim(), partes[2].trim()); //luise:verificar credenciales con BCrypt 
+                        if (user != null) { 
+                            usuarioAutenticado = user; 
+                            usuarioActual = user.getnombre(); 
+                            salida.println("OK|AUTENTICADO|" + usuarioActual); 
+                        } else { 
+                            salida.println("ERROR|CREDENCIALES_INVALIDAS"); 
+                        }
+                        break; 
     case "UNIRSE":
-        if (partes.length < 3) {
-            salida.println("ERROR|Formato invalido. Usa: UNIRSE|idSala|usuario");
+        if (usuarioAutenticado == null) { //luise:bloquear union a sala sin autenticacion previa
+            salida.println("ERROR|Debes autenticarte primero con: AUTH|correo|password");
+            continue;
+        }
+        if (partes.length < 2){
+            salida.println("ERROR|Formato invalido. Usa: UNIRSE|idSala"); 
             continue;
         }
         if (salaActual != null) {
             removerDeSala(salaActual, salida);
         }
         salaActual = partes[1].trim();
+        usuarioActual = usuarioAutenticado.getnombre(); //luise:usar siempre el nombre autenticado y evitar suplantacion
         usuarioActual = partes[2].trim();
         salasActivas.computeIfAbsent(salaActual, k -> new CopyOnWriteArrayList<>()).add(salida);
 
@@ -108,13 +131,17 @@ public class ServidorTCP {
         break;
 
     case "CHAT":
-        if (partes.length < 4) {
-            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|usuario|mensaje");
+        if (usuarioAutenticado == null) { //luise:bloquear envio de mensajes sin autenticacion previa
+            salida.println("ERROR|Debes autenticarte primero con: AUTH|correo|password"); 
+            continue; 
+        } 
+        if (partes.length < 3) { 
+            salida.println("ERROR|Formato invalido. Usa: CHAT|idSala|mensaje"); 
             continue;
         }
         String idSala = partes[1].trim();
-        String usuario = partes[2].trim();
-        String texto = partes[3].trim();
+        String usuario = usuarioAutenticado.getnombre();//
+        String texto = (partes.length >= 4) ? partes[3].trim() : partes[2].trim(); //
         String hora = LocalTime.now().format(HORA_FMT);
 
         String msgFormateado = "MSG|" + idSala + "|[" + hora + "] " + usuario + ": " + texto;
@@ -148,6 +175,7 @@ public class ServidorTCP {
             System.out.println(" Conexion TCP cerrada con " + usuarioActual + ": " + e.getMessage());
         } finally {
             if (salaActual != null) {
+                if (salidaRef != null) removerDeSala(salaActual, salidaRef);//luis: remover PrintWriter desconectado de la sala
                 difundirEnSala(salaActual, "SISTEMA " + usuarioActual + " salio de la sala.");
             }
         }

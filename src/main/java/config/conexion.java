@@ -25,9 +25,9 @@ public class conexion {
     public static DataSource getDataSource() {
         if (ds == null || ds.isClosed()) {
             ds = new BasicDataSource();
-            ds.setUrl(server);
-            ds.setUsername(user);
-            ds.setPassword(pswd);
+            ds.setUrl(red.ConfiguracionRed.get("db.url", "jdbc:postgresql://localhost:5432/Cinema"));
+            ds.setUsername(red.ConfiguracionRed.get("db.usuario", "postgres"));
+            ds.setPassword(red.ConfiguracionRed.get("db.password", ""));
             ds.setDriverClassName(driver);
             
             ds.setInitialSize(5);      
