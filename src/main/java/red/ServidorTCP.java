@@ -86,7 +86,7 @@ public class ServidorTCP {
                 new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8), true)) {
             salidaRef = salida;
             s.setSoTimeout(TIMEOUT_CLIENTE_MS);
-            salida.println("OK|Conectado a ServidorTCP (Puerto " + PUERTO + "). Comandos: UNIRSE|sala|usuario, CHAT|sala|usuario|msg, LISTAR_SALAS, SALIR");
+            salida.println("OK|Conectado a ServidorTCP (Puerto " + PUERTO + "). Comandos: TOKEN|tokenSSL, UNIRSE|sala, CHAT|sala|msg, LISTAR_SALAS, SALIR"); //luis: indicar uso obligatorio de TOKEN emitido por SSL~
 
             String linea;
             while ((linea = entrada.readLine()) != null) {
@@ -94,25 +94,23 @@ public class ServidorTCP {
                 String comando = partes[0].toUpperCase();
 
                 switch (comando) {
-                    case "AUTH": //luise:comando de autenticar identidad contra la BD
-                        if (partes.length < 3) {
-                            salida.println("ERROR|Formato invalido. Usa: AUTH|correo|password");
+                    case "AUTH": //luise:bloquear envio de credenciales en texto plano por TCP sin cifrar
+                        salida.println("ERROR|RECHAZADO_POR_SEGURIDAD: Autenticate primero por SSL (puerto 8443) y envia TOKEN|<uuid>"); 
+                        break; 
+
+                    case "TOKEN": //luise:autenticar sesion TCP mediante token emitido por ServidorSSL
+                        if (partes.length < 2 || partes[1].trim().isEmpty()) { 
+                            salida.println("ERROR|Formato invalido. Usa: TOKEN|tokenSSL"); 
                             continue;
-                        }
-                        try {
-                            usuarioDAO uDao = new usuarioDAO();
-                            usuario user = uDao.validar(partes[1].trim(), partes[2].trim()); //luise:verificar credenciales con BCrypt
-                            if (user != null) {
-                                usuarioAutenticado = user;
-                                usuarioActual = user.getnombre();
-                                salida.println("OK|AUTENTICADO|" + usuarioActual);
-                            } else {
-                                salida.println("ERROR|CREDENCIALES_INVALIDAS");
-                            }
-                        } catch (java.sql.SQLException e) {
-                            System.err.println("[TCP-BD] Error autenticando SQLState=" + e.getSQLState() + " | " + e.getMessage());
-                            salida.println("ERROR|BD_NO_DISPONIBLE");
-                        }
+                        } 
+                        usuario userToken = ServidorSSL.consumirToken(partes[1].trim()); 
+                        if (userToken != null) { 
+                            usuarioAutenticado = userToken; 
+                            usuarioActual = userToken.getnombre(); 
+                            salida.println("OK|AUTENTICADO|" + usuarioActual); 
+                        } else { 
+                            salida.println("ERROR|TOKEN_INVALIDO_O_EXPIRADO"); 
+                        } 
                         break;
 
                     case "UNIRSE":
