@@ -519,6 +519,28 @@
         .form-chat button:hover {
             background-color: #4752c4;
         }
+        #player { width: 100%; height: 100%; }
+        .escudo-invitado {
+        position: absolute; inset: 0; z-index: 6; background: transparent;
+        }
+        .overlay-inicio {
+        position: absolute; inset: 0; z-index: 10; background: rgba(0,0,0,0.82);
+        display: flex; flex-direction: column; justify-content: center;
+        align-items: center; gap: 12px; color: #fff;
+        }
+        .barra-controles-yt {
+        position: relative; z-index: 5; width: 100%; max-width: 900px;
+        margin-top: 12px; background: #1e1f22; border: 1px solid #2b2d31;
+        padding: 10px 14px; border-radius: 8px;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        }
+        .barra-controles-yt button {
+        padding: 6px 12px; border: none; border-radius: 4px;
+        background: #5865f2; color: #fff; font-weight: 600; cursor: pointer; font-size: 12px;
+        }
+        .barra-controles-yt button.sec { background: #35373c; }
+        .barra-controles-yt input[type="range"] { flex: 1; min-width: 120px; cursor: pointer; }
+        .tiempo-yt { font-family: monospace; font-size: 12px; color: #b5bac1; min-width: 95px; }
     </style>
 </head>
 <body>
@@ -589,8 +611,8 @@
 
                     <% if (esOwner) { %>
                     <div class="caja-url-video">
-                        <label for="inputUrlVideo">URL de Película (.mp4)</label>
-                        <input type="text" id="inputUrlVideo" placeholder="https://.../pelicula.mp4">
+                        <label for="inputUrlVideo">Link de YouTube</label>
+                        <input type="text" id="inputUrlVideo" placeholder="https://youtu.be/... o ID">
                         <button type="button" class="btn-cargar-video" onclick="cambiarVideoSala()">
                             <i class="fa-solid fa-play"></i> Cargar en Pantalla
                         </button>
@@ -627,18 +649,36 @@
                 </div>
             </div>
 
-            <div class="contenedor-proyeccion">
-                <!-- Lienzo WebGL ambiental -->
+            <div class="contenedor-proyeccion" style="flex-direction: column;">
                 <canvas id="webgl-cinema"></canvas>
-
-                <!-- Reproductor HTML5 -->
                 <div class="marco-video">
-                    <video id="reproductorVideo" controls preload="metadata">
-                        <!-- Video de muestra libre para pruebas locales -->
-                        <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" type="video/mp4">
-                        Tu navegador no soporta reproducción de video HTML5.
-                    </video>
+                <div id="player"></div>
+                <% if (!esOwner) { %>
+                    <div class="escudo-invitado"></div>
+                    <div id="overlayInicio" class="overlay-inicio">
+                        <p>Haz clic para sincronizar el video con el anfitrión</p>
+                            <button type="button" class="btn-cargar-video" style="width:auto; padding:8px 16px;" onclick="unirseInvitado()">
+                                 Entrar a la Proyección
+                            </button>
+                    </div>
+                 <% } %>
+           </div>
+
+            <% if (esOwner) { %>
+                <div class="barra-controles-yt">
+                <button type="button" onclick="adminPlay()"><i class="fa-solid fa-play"></i> Play</button>
+                <button type="button" class="sec" onclick="adminPause()"><i class="fa-solid fa-pause"></i> Pausa</button>
+                <button type="button" class="sec" onclick="adminSaltar(-10)">-10s</button>
+                <button type="button" class="sec" onclick="adminSaltar(10)">+10s</button>
+                <input id="barraTiempo" type="range" min="0" max="100" value="0" onchange="adminSeek(this.value)">
+                 <span id="tiempoTxt" class="tiempo-yt">00:00 / 00:00</span>
+            </div>
+            <% } else { %>
+                <div class="barra-controles-yt" style="justify-content: space-between;">
+                 <span id="estadoInvitado" style="font-size:12px; color:#b5bac1;">Sincronizado con el anfitrión</span>
+                 <button type="button" class="sec" onclick="alternarAudio()">Silenciar / Activar audio</button>
                 </div>
+                <% } %>
             </div>
         </main>
 
@@ -678,14 +718,18 @@
         </aside>
 
     </div>
-
+    <script src="https://www.youtube.com/iframe_api"></script>
     <script>
         const SALA_ID = <%= salaActual.getid() %>;
         const USUARIO_ID = <%= user.getid() %>;
         const USUARIO_NOMBRE = "<%= nombreUsuario.replace("\"", "\\\"") %>";
-        const video = document.getElementById('reproductorVideo');
+        const ES_OWNER = <%= esOwner %>;
+
+        let player = null;
+        let playerListo = false;
+        let invitadoUnido = ES_OWNER;
+        let videoActual = 'aqz-KE-bpKQ'; // Video inicial de prueba
         let videoReproduciendo = false;
-        let sincronizandoRemoto = false;
 
         // Desplazar chat hasta el último mensaje guardado al cargar la sala
         const listaInicial = document.getElementById('listaMensajes');
@@ -699,15 +743,6 @@
             const span = document.getElementById('textoCodigo');
             span.textContent = "¡Copiado!";
             setTimeout(() => span.textContent = codigo, 1500);
-        }
-
-        // Cambiar fuente del video
-        function cambiarVideoSala() {
-            const url = document.getElementById('inputUrlVideo').value.trim();
-            if (!url) return;
-            video.src = url;
-            video.load();
-            agregarMensajeChat("SISTEMA", "Se cargó un nuevo video en la sala.", true);
         }
 
         // Renderizado de mensajes en el chat
@@ -737,7 +772,126 @@
             lista.scrollTop = lista.scrollHeight;
         }
 
-        // CONEXIÓN EN VIVO CON MULTICAST, CHAT PERSISTENTE Y UDP SYNC
+        // --- REPRODUCTOR DE YOUTUBE SINCRONIZADO ---
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                videoId: videoActual,
+                playerVars: { controls: 0, disablekb: 1, rel: 0, modestbranding: 1 },
+                events: { onReady: () => { playerListo = true; } }
+            });
+        }
+
+        function unirseInvitado() {
+            invitadoUnido = true;
+            const ov = document.getElementById('overlayInicio');
+            if (ov) ov.style.display = 'none';
+            if (playerListo) player.unMute();
+        }
+
+        function alternarAudio() {
+            if (!playerListo) return;
+            if (player.isMuted()) player.unMute(); else player.mute();
+        }
+
+        function enviarControlVideo(accion, vid, tiempo) {
+            if (socketSala && socketSala.readyState === WebSocket.OPEN) {
+                socketSala.send("VIDEO|" + accion + "|" + vid + "|" + tiempo.toFixed(2));
+            }
+        }
+
+        function adminPlay() {
+            if (!playerListo) return;
+            const t = player.getCurrentTime() || 0;
+            player.playVideo();
+            videoReproduciendo = true;
+            enviarControlVideo('PLAY', videoActual, t);
+        }
+
+        function adminPause() {
+            if (!playerListo) return;
+            const t = player.getCurrentTime() || 0;
+            player.pauseVideo();
+            videoReproduciendo = false;
+            enviarControlVideo('PAUSE', videoActual, t);
+        }
+
+        function adminSaltar(seg) {
+            if (!playerListo) return;
+            const nuevo = Math.max(0, (player.getCurrentTime() || 0) + seg);
+            player.seekTo(nuevo, true);
+            enviarControlVideo('SEEK', videoActual, nuevo);
+        }
+
+        function adminSeek(valor) {
+            if (!playerListo) return;
+            const nuevo = parseFloat(valor);
+            player.seekTo(nuevo, true);
+            enviarControlVideo('SEEK', videoActual, nuevo);
+        }
+
+        function extraerIdYouTube(url) {
+            if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+            const match = url.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+            return match ? match[1] : null;
+        }
+
+        function cambiarVideoSala() {
+            const entrada = document.getElementById('inputUrlVideo').value.trim();
+            const id = extraerIdYouTube(entrada);
+            if (!id) {
+                alert('Pega un enlace válido de YouTube o un ID de 11 caracteres.');
+                return;
+            }
+            videoActual = id;
+            videoReproduciendo = false;
+            if (playerListo) player.cueVideoById(id, 0);
+            enviarControlVideo('CAMBIAR', id, 0);
+            document.getElementById('inputUrlVideo').value = '';
+            agregarMensajeChat("SISTEMA", "Se cargó un nuevo video de YouTube en la sala.", true);
+        }
+
+        function aplicarEventoVideo(accion, vid, tiempo) {
+            if (!playerListo) return;
+            if (vid && vid !== videoActual) {
+                videoActual = vid;
+                player.loadVideoById(vid, tiempo);
+                if (accion !== 'PLAY') player.pauseVideo();
+            }
+            if (!ES_OWNER && invitadoUnido) {
+                const txt = document.getElementById('estadoInvitado');
+                if (accion === 'PLAY') {
+                    player.seekTo(tiempo, true);
+                    player.playVideo();
+                    videoReproduciendo = true;
+                    if (txt) txt.textContent = 'Reproduciendo (sincronizado)';
+                } else if (accion === 'PAUSE') {
+                    player.pauseVideo();
+                    player.seekTo(tiempo, true);
+                    videoReproduciendo = false;
+                    if (txt) txt.textContent = 'En pausa por el anfitrión';
+                } else if (accion === 'SEEK') {
+                    player.seekTo(tiempo, true);
+                }
+            }
+        }
+
+        // Actualizar barra de progreso del dueño
+        setInterval(() => {
+            if (ES_OWNER && playerListo) {
+                const dur = player.getDuration() || 0;
+                const cur = player.getCurrentTime() || 0;
+                const barra = document.getElementById('barraTiempo');
+                if (dur > 0 && barra) {
+                    barra.max = Math.floor(dur);
+                    barra.value = Math.floor(cur);
+                }
+                const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+                const lbl = document.getElementById('tiempoTxt');
+                if (lbl) lbl.textContent = fmt(cur) + ' / ' + fmt(dur);
+            }
+        }, 1000);
+
+        // CONEXIÓN EN VIVO CON MULTICAST, CHAT PERSISTENTE, VIDEO Y UDP
         const protocoloWs = window.location.protocol === "https:" ? "wss://" : "ws://";
         const wsUrl = protocoloWs + window.location.host + "<%= request.getContextPath() %>/ws/sala/" + SALA_ID;
         const socketSala = new WebSocket(wsUrl);
@@ -760,21 +914,8 @@
                 const autor = datos[1];
                 const mensaje = datos.slice(2).join("|");
                 agregarMensajeChat(autor, mensaje, false);
-            } else if (datos[0] === "SYNC" && datos.length >= 3) {
-                const accion = datos[1];
-                const tiempoRemoto = parseFloat(datos[2]);
-                sincronizandoRemoto = true;
-
-                if (!isNaN(tiempoRemoto) && Math.abs(video.currentTime - tiempoRemoto) > 0.6) {
-                    video.currentTime = tiempoRemoto;
-                }
-                if (accion === "PLAY" && video.paused) {
-                    video.play().catch(() => {});
-                } else if (accion === "PAUSE" && !video.paused) {
-                    video.pause();
-                }
-
-                setTimeout(() => { sincronizandoRemoto = false; }, 250);
+            } else if (datos[0] === "VIDEO" && datos.length >= 4) {
+                aplicarEventoVideo(datos[1], datos[2], parseFloat(datos[3]) || 0);
             }
         };
 
@@ -791,28 +932,6 @@
                 socketSala.send("UDP|PING|" + USUARIO_NOMBRE + "|" + SALA_ID);
             }
         }, 10000);
-
-        // Eventos del reproductor conectados a ServidorUDP
-        video.addEventListener('play', () => {
-            videoReproduciendo = true;
-            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
-                socketSala.send("UDP|SYNC|" + SALA_ID + "|PLAY|" + video.currentTime.toFixed(2));
-            }
-        });
-
-        video.addEventListener('pause', () => {
-            videoReproduciendo = false;
-            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
-                socketSala.send("UDP|SYNC|" + SALA_ID + "|PAUSE|" + video.currentTime.toFixed(2));
-            }
-        });
-
-        video.addEventListener('seeked', () => {
-            if (!sincronizandoRemoto && socketSala.readyState === WebSocket.OPEN) {
-                const accion = video.paused ? "PAUSE" : "PLAY";
-                socketSala.send("UDP|SYNC|" + SALA_ID + "|" + accion + "|" + video.currentTime.toFixed(2));
-            }
-        });
 
         function enviarMensajeLocal(e) {
             e.preventDefault();

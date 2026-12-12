@@ -24,10 +24,19 @@ import java.nio.charset.StandardCharsets;
 @ServerEndpoint("/ws/sala/{idSala}")
 public class WebSocketBridge {
     private static final Map<String, Set<Session>> sesionesPorSala=new ConcurrentHashMap<>();
+    private static final Map<String, String> estadoVideoPorSala = new ConcurrentHashMap<>();
     @OnOpen
     public void onOpen(Session session, @PathParam("idSala")String idSala) {
         sesionesPorSala.computeIfAbsent(idSala,k->new CopyOnWriteArraySet<>()).add(session);
         System.out.println("[WS-BRIDGE] Cliente web conectado a sala "+idSala +"(ID: "+session.getId()+")");
+        String estadoActual = estadoVideoPorSala.get(idSala);
+    if (estadoActual != null && session.isOpen()) {
+        try {
+            session.getBasicRemote().sendText(estadoActual);
+        } catch (IOException e) {
+            System.err.println("No se pudo enviar estado inicial de video: " + e.getMessage());
+        }
+        }
     }
     @OnMessage
     public void onMessage(String mensaje, Session session, @PathParam("idSala") String idSala) {
@@ -59,6 +68,20 @@ public class WebSocketBridge {
                 }
             }
             return;
+        }
+        if (mensaje.startsWith("VIDEO|")) {
+             // Formato: VIDEO|ACCION|videoId|tiempo
+               String[] partes = mensaje.split("\\|", 4);
+           if (partes.length < 4) {
+                System.err.println("[PROTOCOLO-ERROR] Trama VIDEO malformada: " + mensaje);
+            return;
+       }
+        estadoVideoPorSala.put(idSala, mensaje);
+        Set<Session> grupo = sesionesPorSala.get(idSala);
+        if (grupo != null) {
+        enviarASesiones(grupo, mensaje);
+        }
+        return;
         }
         if (mensaje.startsWith("CHAT|")) {
             String[] partes=mensaje.split("\\|", 4);
