@@ -22,6 +22,7 @@ public class salaDAO {
     private static final String SQL_SELECT_USUARIO = "SELECT s.* FROM sala s INNER JOIN sala_miembro sm ON s.id = sm.id_sala WHERE sm.id_usuario = ? ORDER BY s.id DESC";
     private static final String SQL_SELECT_CODIGO = "SELECT * FROM sala WHERE codigo_invitacion = ?";
     private static final String SQL_SELECT_ID = "SELECT * FROM sala WHERE id = ?";
+    private static final String SQL_DELETE ="DELETE FROM sala WHERE id = ? AND id_creador = ?";
 
     public boolean crearSala(sala s) throws SQLException {
         Connection conn = null;
@@ -216,5 +217,22 @@ public class salaDAO {
         }
     }
 }
+    public boolean eliminarSala(int idSala, int idCreador) throws SQLException {
+        Connection conn = null;
+        PreparedStatement ps = null;
+
+        try {
+            conn = conexion.getConnection();
+            ps = conn.prepareStatement(SQL_DELETE);
+            ps.setInt(1, idSala);
+            ps.setInt(2, idCreador);
+
+            return ps.executeUpdate() > 0;
+        } finally {
+            conexion.close(ps);
+            conexion.close(conn);
+        }
+    }
+    
 }
 

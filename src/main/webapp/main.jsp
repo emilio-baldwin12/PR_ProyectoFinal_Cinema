@@ -56,7 +56,6 @@
             overflow: hidden;
         }
 
-        /* 1. Barra Superior Global */
         .barra-superior {
             height: 48px;
             background-color: #1e1f22;
@@ -112,14 +111,12 @@
             background-color: #4752c4;
         }
 
-        /* 2. Estructura Principal */
         .contenedor-cuerpo {
             display: flex;
             flex: 1;
             height: calc(100vh - 48px);
         }
 
-        /* Barra Lateral de Iconos (Salas) */
         .barra-salas {
             width: 72px;
             background-color: #1e1f22;
@@ -160,7 +157,6 @@
             flex-shrink: 0;
         }
 
-        /* Menú Lateral Secundario (Búsqueda + Pestañas) */
         .menu-lateral {
             width: 240px;
             background-color: #2b2d31;
@@ -212,7 +208,6 @@
             color: #ffffff;
         }
 
-        /* Panel de Usuario Inferior */
         .panel-usuario {
             height: 52px;
             background-color: #232428;
@@ -275,13 +270,13 @@
             color: #dbdee1;
         }
 
-        /* 3. Área Central (Contenido Principal) */
         .contenido-principal {
             flex: 1;
             display: flex;
             flex-direction: column;
             background-color: #313338;
             position: relative;
+            overflow: hidden;
         }
 
         .encabezado-contenido {
@@ -291,6 +286,8 @@
             align-items: center;
             padding: 0 16px;
             box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            position: relative;
+            z-index: 2;
         }
 
         .titulo-encabezado {
@@ -303,9 +300,11 @@
 
         .contenido-pestana {
             display: none;
-            padding: 24px;
+            padding: 24px 24px 205px 24px;
             flex: 1;
             overflow-y: auto;
+            position: relative;
+            z-index: 2;
         }
 
         .contenido-pestana.activa {
@@ -323,7 +322,57 @@
             font-size: 14px;
         }
 
-        /* Contenedor apilado de botones verdes en la esquina inferior derecha */
+        .widget-mascota-3d {
+            position: absolute;
+            bottom: 12px;
+            left: 18px;
+            z-index: 9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .globo-saludo {
+            background-color: #1e1f22;
+            color: #f2f3f5;
+            border: 1px solid #5865f2;
+            padding: 7px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+            position: relative;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            animation: flotarGlobo 2.8s ease-in-out infinite;
+        }
+
+        .globo-saludo::after {
+            content: "";
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+            width: 10px;
+            height: 10px;
+            background-color: #1e1f22;
+            border-right: 1px solid #5865f2;
+            border-bottom: 1px solid #5865f2;
+        }
+
+        @keyframes flotarGlobo {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+
+        #webgl-mascota-3d {
+            width: 175px;
+            height: 185px;
+            display: block;
+        }
+
         .contenedor-botones-salas {
             position: absolute;
             bottom: 24px;
@@ -356,7 +405,6 @@
             transform: scale(1.05);
         }
 
-        /* 4. Panel Lateral Derecho: Amigos Activos */
         .panel-amigos-activos {
             width: 260px;
             background-color: #2b2d31;
@@ -376,7 +424,6 @@
             font-size: 13px;
         }
 
-        /* Estilos para los Modales */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -469,7 +516,6 @@
             background-color: #1a7f45;
         }
 
-        /* Grilla de Películas */
         .grilla-peliculas {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -553,7 +599,6 @@
 </head>
 <body>
 
-    <!-- 1. Barra Superior -->
     <header class="barra-superior">
         <div class="marca-app">Cinema</div>
 
@@ -570,10 +615,8 @@
         </div>
     </header>
 
-    <!-- 2. Cuerpo Principal -->
     <div class="contenedor-cuerpo">
 
-        <!-- Barra Lateral de Iconos (Salas) -->
         <aside class="barra-salas">
             <a href="main.jsp" class="icono-sala activo" title="Inicio" style="text-decoration: none;">
                 <i class="fa-solid fa-house"></i>
@@ -592,7 +635,6 @@
             } %>
         </aside>
 
-        <!-- Menú Lateral Secundario -->
         <aside class="menu-lateral">
             <div>
                 <div class="barra-busqueda">
@@ -615,7 +657,6 @@
                 </div>
             </div>
 
-            <!-- Panel de Usuario Inferior -->
             <div class="panel-usuario">
                 <div class="info-usuario">
                     <div class="avatar-usuario">
@@ -638,7 +679,6 @@
             </div>
         </aside>
 
-        <!-- Contenido Central -->
         <main class="contenido-principal">
             <div class="encabezado-contenido">
                 <div class="titulo-encabezado" id="titulo-encabezado">
@@ -647,13 +687,11 @@
                 </div>
             </div>
 
-            <!-- Pestaña: Amigos -->
             <section id="pestana-amigos" class="contenido-pestana activa">
                 <h2>Lista de Amigos</h2>
                 <p class="texto-secundario">No hay amigos en línea en este momento.</p>
             </section>
 
-            <!-- Pestaña: Películas -->
             <section id="pestana-peliculas" class="contenido-pestana">
                 <h2>Catálogo de Películas</h2>
                 <p class="texto-secundario">Selecciona una película para descargar o transmitir en sala.</p>
@@ -683,7 +721,6 @@
                 </div>
             </section>
 
-            <!-- Pestaña: Descargas -->
             <section id="pestana-descargas" class="contenido-pestana">
                 <h2>Historial de Descargas</h2>
                 <% if (esInvitado) { %>
@@ -706,7 +743,11 @@
                 <% } %>
             </section>
 
-            <!-- Botones Verdes Apilados -->
+            <div class="widget-mascota-3d" id="widgetMascota3D" title="¡Hola, bienvenido!">
+                <div class="globo-saludo">¡Hola, bienvenido!</div>
+                <canvas id="webgl-mascota-3d" width="175" height="185"></canvas>
+            </div>
+
             <div class="contenedor-botones-salas">
                 <button class="boton-unirse-sala" onclick="abrirModalUnirseSala()" title="Unirse a una sala existente">
                     <i class="fa-solid fa-right-to-bracket"></i>
@@ -719,7 +760,6 @@
             </div>
         </main>
 
-        <!-- Panel Lateral Derecho -->
         <aside class="panel-amigos-activos">
             <h3>Amigos Activos</h3>
             <p class="lista-activos-vacia">No hay amigos activos en este momento.</p>
@@ -727,7 +767,6 @@
 
     </div>
 
-    <!-- Modal para Crear Sala -->
     <div id="modalCrearSala" class="modal-overlay">
         <div class="modal-contenedor">
             <div class="modal-header">
@@ -752,7 +791,6 @@
         </div>
     </div>
 
-    <!-- Modal para Unirse a Sala -->
     <div id="modalUnirseSala" class="modal-overlay">
         <div class="modal-contenedor">
             <div class="modal-header">
@@ -828,6 +866,423 @@
         function cerrarModalUnirseSala() {
             document.getElementById('modalUnirseSala').classList.remove('activo');
         }
+
+        (function iniciarMascota3D() {
+            const canvas = document.getElementById('webgl-mascota-3d');
+            const widget = document.getElementById('widgetMascota3D');
+            if (!canvas) return;
+
+            const gl = canvas.getContext('webgl', { alpha: true, antialias: true });
+            if (!gl) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = 175 * dpr;
+            canvas.height = 185 * dpr;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+
+            const vsSource = `
+                attribute vec3 a_position;
+                attribute vec3 a_normal;
+                uniform mat4 u_mvp;
+                uniform mat4 u_model;
+                varying vec3 v_normal;
+                void main() {
+                    gl_Position = u_mvp * vec4(a_position, 1.0);
+                    v_normal = mat3(u_model) * a_normal;
+                }
+            `;
+
+            const fsSource = `
+                precision mediump float;
+                uniform vec3 u_color;
+                uniform vec3 u_emissive;
+                varying vec3 v_normal;
+                void main() {
+                    vec3 n = normalize(v_normal);
+                    vec3 luzPrincipal = normalize(vec3(0.42, 0.85, 1.0));
+                    vec3 luzBorde = normalize(vec3(-0.6, 0.3, -0.4));
+                    float diff = max(dot(n, luzPrincipal), 0.0);
+                    float rim = max(dot(n, luzBorde), 0.0) * 0.35;
+                    vec3 col = u_color * (0.40 + diff * 0.60) + u_color * rim + u_emissive;
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `;
+
+            function compilar(tipo, src) {
+                const s = gl.createShader(tipo);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                return s;
+            }
+
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compilar(gl.VERTEX_SHADER, vsSource));
+            gl.attachShader(prog, compilar(gl.FRAGMENT_SHADER, fsSource));
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+
+            const posLoc = gl.getAttribLocation(prog, 'a_position');
+            const normLoc = gl.getAttribLocation(prog, 'a_normal');
+            const mvpLoc = gl.getUniformLocation(prog, 'u_mvp');
+            const modelLoc = gl.getUniformLocation(prog, 'u_model');
+            const colorLoc = gl.getUniformLocation(prog, 'u_color');
+            const emissiveLoc = gl.getUniformLocation(prog, 'u_emissive');
+
+            function subirMalla(pos, norm, idx) {
+                const posBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+
+                const normBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+
+                const idxBuf = gl.createBuffer();
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+                gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+
+                return { posBuf, normBuf, idxBuf, count: idx.length };
+            }
+
+            function crearEsfera(rx, ry, rz, segs, rings) {
+                const pos = [];
+                const norm = [];
+                const idx = [];
+
+                for (let y = 0; y <= rings; y++) {
+                    const v = y / rings;
+                    const phi = v * Math.PI;
+                    const sinPhi = Math.sin(phi);
+                    const cosPhi = Math.cos(phi);
+
+                    for (let x = 0; x <= segs; x++) {
+                        const u = x / segs;
+                        const theta = u * Math.PI * 2;
+                        const ux = Math.cos(theta) * sinPhi;
+                        const uy = cosPhi;
+                        const uz = Math.sin(theta) * sinPhi;
+
+                        pos.push(ux * rx, uy * ry, uz * rz);
+
+                        let nx = ux / rx, ny = uy / ry, nz = uz / rz;
+                        const len = Math.hypot(nx, ny, nz) || 1;
+                        norm.push(nx / len, ny / len, nz / len);
+                    }
+                }
+
+                for (let y = 0; y < rings; y++) {
+                    for (let x = 0; x < segs; x++) {
+                        const a = y * (segs + 1) + x;
+                        const b = a + segs + 1;
+                        const c = b + 1;
+                        const d = a + 1;
+                        idx.push(a, b, d, b, c, d);
+                    }
+                }
+
+                return subirMalla(pos, norm, idx);
+            }
+
+            function crearCapsula(rx, altoCilindro, rz, segs, halfRings) {
+                const pos = [];
+                const norm = [];
+                const idx = [];
+                const totalRings = halfRings * 2 + 1;
+
+                for (let y = 0; y <= totalRings; y++) {
+                    let phi, yOffset;
+                    if (y <= halfRings) {
+                        phi = (y / halfRings) * (Math.PI * 0.5);
+                        yOffset = altoCilindro * 0.5;
+                    } else {
+                        phi = Math.PI * 0.5 + ((y - halfRings - 1) / halfRings) * (Math.PI * 0.5);
+                        yOffset = -altoCilindro * 0.5;
+                    }
+
+                    const sinPhi = Math.sin(phi);
+                    const cosPhi = Math.cos(phi);
+
+                    for (let x = 0; x <= segs; x++) {
+                        const theta = (x / segs) * Math.PI * 2;
+                        const ux = Math.cos(theta) * sinPhi;
+                        const uy = cosPhi;
+                        const uz = Math.sin(theta) * sinPhi;
+
+                        pos.push(ux * rx, uy * rx + yOffset, uz * rz);
+
+                        let nx = ux / rx, ny = uy / rx, nz = uz / rz;
+                        const len = Math.hypot(nx, ny, nz) || 1;
+                        norm.push(nx / len, ny / len, nz / len);
+                    }
+                }
+
+                for (let y = 0; y < totalRings; y++) {
+                    for (let x = 0; x < segs; x++) {
+                        const a = y * (segs + 1) + x;
+                        const b = a + segs + 1;
+                        const c = b + 1;
+                        const d = a + 1;
+                        idx.push(a, b, d, b, c, d);
+                    }
+                }
+
+                return subirMalla(pos, norm, idx);
+            }
+
+            const mallas = {
+                torso: crearEsfera(0.49, 0.55, 0.39, 22, 16),
+                placaPecho: crearEsfera(0.27, 0.19, 0.10, 18, 12),
+                luzPecho: crearEsfera(0.095, 0.095, 0.06, 14, 10),
+                cabeza: crearEsfera(0.56, 0.46, 0.46, 24, 18),
+                audifono: crearEsfera(0.125, 0.22, 0.20, 16, 12),
+                visor: crearEsfera(0.43, 0.26, 0.16, 20, 14),
+                ojo: crearEsfera(0.072, 0.092, 0.05, 14, 10),
+                antenaTallo: crearEsfera(0.034, 0.15, 0.034, 10, 8),
+                antenaBola: crearEsfera(0.088, 0.088, 0.088, 14, 10),
+                hombro: crearEsfera(0.132, 0.132, 0.132, 16, 12),
+                brazoSup: crearCapsula(0.108, 0.14, 0.108, 18, 6),
+                codo: crearEsfera(0.102, 0.102, 0.102, 16, 12),
+                antebrazo: crearCapsula(0.102, 0.14, 0.102, 18, 6),
+                aroMuneca: crearCapsula(0.114, 0.024, 0.102, 20, 5),
+                esferaMuneca: crearEsfera(0.082, 0.065, 0.076, 16, 12),
+                munonMano: crearCapsula(0.132, 0.095, 0.112, 22, 8),
+                pulgarMunon: crearCapsula(0.052, 0.036, 0.048, 16, 6),
+                padPalma: crearEsfera(0.064, 0.072, 0.024, 16, 12),
+                pie: crearEsfera(0.19, 0.11, 0.25, 16, 12)
+            };
+
+            function identidad() {
+                return new Float32Array([
+                    1, 0, 0, 0,
+                    0, 1, 0, 0,
+                    0, 0, 1, 0,
+                    0, 0, 0, 1
+                ]);
+            }
+
+            function multiplicar(a, b) {
+                const out = new Float32Array(16);
+                for (let col = 0; col < 4; col++) {
+                    for (let row = 0; row < 4; row++) {
+                        out[col * 4 + row] =
+                            a[0 * 4 + row] * b[col * 4 + 0] +
+                            a[1 * 4 + row] * b[col * 4 + 1] +
+                            a[2 * 4 + row] * b[col * 4 + 2] +
+                            a[3 * 4 + row] * b[col * 4 + 3];
+                    }
+                }
+                return out;
+            }
+
+            function perspectiva(fov, aspect, near, far) {
+                const f = 1.0 / Math.tan(fov / 2);
+                const nf = 1.0 / (near - far);
+                return new Float32Array([
+                    f / aspect, 0, 0, 0,
+                    0, f, 0, 0,
+                    0, 0, (far + near) * nf, -1,
+                    0, 0, 2 * far * near * nf, 0
+                ]);
+            }
+
+            function trasladar(m, x, y, z) {
+                const t = identidad();
+                t[12] = x;
+                t[13] = y;
+                t[14] = z;
+                return multiplicar(m, t);
+            }
+
+            function rotarX(m, rad) {
+                const c = Math.cos(rad), s = Math.sin(rad);
+                const r = new Float32Array([
+                    1, 0, 0, 0,
+                    0, c, s, 0,
+                    0, -s, c, 0,
+                    0, 0, 0, 1
+                ]);
+                return multiplicar(m, r);
+            }
+
+            function rotarY(m, rad) {
+                const c = Math.cos(rad), s = Math.sin(rad);
+                const r = new Float32Array([
+                    c, 0, -s, 0,
+                    0, 1, 0, 0,
+                    s, 0, c, 0,
+                    0, 0, 0, 1
+                ]);
+                return multiplicar(m, r);
+            }
+
+            function rotarZ(m, rad) {
+                const c = Math.cos(rad), s = Math.sin(rad);
+                const r = new Float32Array([
+                    c, s, 0, 0,
+                    -s, c, 0, 0,
+                    0, 0, 1, 0,
+                    0, 0, 0, 1
+                ]);
+                return multiplicar(m, r);
+            }
+
+            function escalar(m, sx, sy, sz) {
+                const s = identidad();
+                s[0] = sx;
+                s[5] = sy;
+                s[10] = sz;
+                return multiplicar(m, s);
+            }
+
+            const proj = perspectiva(0.70, canvas.width / canvas.height, 0.1, 20.0);
+            const view = trasladar(identidad(), -0.08, -0.02, -4.65);
+            const vp = multiplicar(proj, view);
+
+            function dibujarParte(malla, model, color, emissive) {
+                const mvp = multiplicar(vp, model);
+                gl.uniformMatrix4fv(mvpLoc, false, mvp);
+                gl.uniformMatrix4fv(modelLoc, false, model);
+                gl.uniform3fv(colorLoc, color);
+                gl.uniform3fv(emissiveLoc, emissive || [0, 0, 0]);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, malla.posBuf);
+                gl.enableVertexAttribArray(posLoc);
+                gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, malla.normBuf);
+                gl.enableVertexAttribArray(normLoc);
+                gl.vertexAttribPointer(normLoc, 3, gl.FLOAT, false, 0, 0);
+
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, malla.idxBuf);
+                gl.drawElements(gl.TRIANGLES, malla.count, gl.UNSIGNED_SHORT, 0);
+            }
+
+            const BLURPLE  = [0.345, 0.396, 0.949];
+            const BLANCO   = [0.945, 0.955, 0.985];
+            const GRIS_ART = [0.740, 0.770, 0.850];
+            const OSCURO   = [0.118, 0.122, 0.133];
+            const VERDE    = [0.137, 0.647, 0.353];
+            const CIAN     = [0.420, 0.860, 1.000];
+
+            function dibujarMunonChibi(munecaBase, lado, t, esSaludo, velSaludo) {
+                dibujarParte(mallas.aroMuneca, munecaBase, BLURPLE);
+                dibujarParte(mallas.esferaMuneca, trasladar(munecaBase, 0, -0.032, 0), OSCURO);
+
+                let munon = trasladar(munecaBase, 0, -0.055, 0);
+                if (esSaludo) {
+                    munon = rotarZ(munon, Math.sin(t * velSaludo - 0.4) * 0.22);
+                } else {
+                    munon = rotarY(munon, -0.35 * lado);
+                }
+
+                dibujarParte(mallas.munonMano, trasladar(munon, 0, -0.145, 0), BLANCO);
+                dibujarParte(
+                    mallas.padPalma,
+                    trasladar(munon, 0, -0.150, 0.098),
+                    CIAN,
+                    [0.14, 0.36, 0.48]
+                );
+
+                let pulgar = trasladar(munon, 0.112 * lado, -0.105, 0.030);
+                pulgar = rotarZ(pulgar, (esSaludo ? 0.62 : 0.48) * lado);
+                pulgar = rotarX(pulgar, 0.22);
+                dibujarParte(mallas.pulgarMunon, trasladar(pulgar, 0, -0.042, 0), BLANCO);
+            }
+
+            let mouseX = 0, mouseY = 0;
+            let impulsoSaludo = 0;
+
+            window.addEventListener('mousemove', e => {
+                const rect = canvas.getBoundingClientRect();
+                const cx = rect.left + rect.width * 0.5;
+                const cy = rect.top + rect.height * 0.5;
+                mouseX = Math.max(-1, Math.min(1, (e.clientX - cx) / 380));
+                mouseY = Math.max(-1, Math.min(1, (e.clientY - cy) / 380));
+            });
+
+            if (widget) {
+                widget.addEventListener('click', () => {
+                    impulsoSaludo = 1.0;
+                });
+            }
+
+            gl.enable(gl.DEPTH_TEST);
+
+            const t0 = performance.now();
+            function render(ahora) {
+                const t = (ahora - t0) * 0.001;
+                impulsoSaludo = Math.max(0, impulsoSaludo - 0.018);
+
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+                const salto = Math.abs(Math.sin(t * 2.4)) * 0.06 + Math.sin(impulsoSaludo * Math.PI) * 0.20;
+                let raiz = trasladar(identidad(), 0, salto, 0);
+                raiz = rotarY(raiz, Math.sin(t * 1.1) * 0.07 + mouseX * 0.14);
+
+                dibujarParte(mallas.torso, trasladar(raiz, 0, -0.36, 0), BLURPLE);
+                dibujarParte(mallas.placaPecho, trasladar(raiz, 0, -0.33, 0.33), OSCURO);
+                dibujarParte(mallas.luzPecho, trasladar(raiz, 0, -0.33, 0.41), VERDE, [0.07, 0.32, 0.16]);
+
+                dibujarParte(mallas.pie, trasladar(raiz, -0.22, -0.94, 0.05), OSCURO);
+                dibujarParte(mallas.pie, trasladar(raiz,  0.22, -0.94, 0.05), OSCURO);
+
+                let cabezaGrp = trasladar(raiz, 0, 0.22, 0);
+                cabezaGrp = rotarY(cabezaGrp, mouseX * 0.34);
+                cabezaGrp = rotarX(cabezaGrp, mouseY * 0.20 + Math.sin(t * 2.4) * 0.05);
+                cabezaGrp = rotarZ(cabezaGrp, Math.sin(t * 2.2) * 0.06);
+
+                dibujarParte(mallas.cabeza, trasladar(cabezaGrp, 0, 0.24, 0), BLANCO);
+                dibujarParte(mallas.audifono, trasladar(cabezaGrp, -0.55, 0.24, 0), BLURPLE);
+                dibujarParte(mallas.audifono, trasladar(cabezaGrp,  0.55, 0.24, 0), BLURPLE);
+                dibujarParte(mallas.visor, trasladar(cabezaGrp, 0, 0.23, 0.35), OSCURO);
+
+                const parpadeo = (t % 3.6) < 0.13 ? 0.12 : 1.0;
+                const ojoIzq = escalar(trasladar(cabezaGrp, -0.15, 0.25, 0.49), 1, parpadeo, 1);
+                const ojoDer = escalar(trasladar(cabezaGrp,  0.15, 0.25, 0.49), 1, parpadeo, 1);
+                dibujarParte(mallas.ojo, ojoIzq, CIAN, [0.22, 0.52, 0.68]);
+                dibujarParte(mallas.ojo, ojoDer, CIAN, [0.22, 0.52, 0.68]);
+
+                dibujarParte(mallas.antenaTallo, trasladar(cabezaGrp, 0, 0.76, 0), BLANCO);
+                dibujarParte(mallas.antenaBola, trasladar(cabezaGrp, 0, 0.94, 0), VERDE, [0.09, 0.40, 0.20]);
+
+                let hombroIzq = trasladar(raiz, -0.54, -0.12, 0.03);
+                dibujarParte(mallas.hombro, hombroIzq, BLURPLE);
+                let brazoSupIzq = rotarZ(hombroIzq, -0.34 - Math.sin(t * 2.4) * 0.05);
+                brazoSupIzq = rotarX(brazoSupIzq, -0.14);
+                dibujarParte(mallas.brazoSup, trasladar(brazoSupIzq, 0, -0.14, 0), BLANCO);
+
+                let codoIzq = trasladar(brazoSupIzq, 0, -0.28, 0);
+                dibujarParte(mallas.codo, codoIzq, GRIS_ART);
+                let antebrazoIzq = rotarZ(codoIzq, 0.08);
+                antebrazoIzq = rotarX(antebrazoIzq, -0.20);
+                dibujarParte(mallas.antebrazo, trasladar(antebrazoIzq, 0, -0.14, 0), BLANCO);
+
+                const munecaIzq = trasladar(antebrazoIzq, 0, -0.28, 0);
+                dibujarMunonChibi(munecaIzq, -1, t, false, 0);
+
+                const velSaludo = 6.2 + impulsoSaludo * 6.5;
+                const ondaSaludo = Math.sin(t * velSaludo);
+
+                let hombroDer = trasladar(raiz, 0.54, -0.09, 0.06);
+                dibujarParte(mallas.hombro, hombroDer, BLURPLE);
+                let brazoSupDer = rotarZ(hombroDer, 1.48 + ondaSaludo * 0.12);
+                brazoSupDer = rotarX(brazoSupDer, -0.22);
+                dibujarParte(mallas.brazoSup, trasladar(brazoSupDer, 0, -0.14, 0), BLANCO);
+
+                let codoDer = trasladar(brazoSupDer, 0, -0.28, 0);
+                dibujarParte(mallas.codo, codoDer, GRIS_ART);
+                let antebrazoDer = rotarZ(codoDer, 0.85 + ondaSaludo * 0.30);
+                antebrazoDer = rotarX(antebrazoDer, -0.12);
+                dibujarParte(mallas.antebrazo, trasladar(antebrazoDer, 0, -0.14, 0), BLANCO);
+
+                const munecaDer = trasladar(antebrazoDer, 0, -0.28, 0);
+                dibujarMunonChibi(munecaDer, 1, t, true, velSaludo);
+
+                requestAnimationFrame(render);
+            }
+            requestAnimationFrame(render);
+        })();
     </script>
 </body>
 </html>

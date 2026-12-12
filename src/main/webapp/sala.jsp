@@ -610,6 +610,26 @@
             color: #b5bac1;
             min-width: 95px; 
         }
+        
+        .btn-eliminar-sala {
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: #da373c;
+            border: 1px solid #da373c;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .btn-eliminar-sala:hover {
+            background-color: #a12828;
+            border-color: #a12828;
+        }
     </style>
 </head>
 <body>
@@ -628,6 +648,15 @@
         </div>
 
         <div class="contenedor-auth">
+            <% if (esOwner) { %>
+                <form action="EliminarsalaServlet" method="POST" style="margin: 0;"
+                      onsubmit="return confirm('¿Seguro que deseas eliminar esta sala? Se borrarán todos sus canales y mensajes.');">
+                    <input type="hidden" name="idSala" value="<%= salaActual.getid() %>">
+                    <button type="submit" class="btn-eliminar-sala">
+                        <i class="fa-solid fa-trash"></i> Eliminar Sala
+                    </button>
+                </form>
+            <% } %>
             <a href="main.jsp" class="btn-auth">
                 <i class="fa-solid fa-arrow-left"></i> Volver al Inicio
             </a>
